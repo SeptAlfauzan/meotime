@@ -2,7 +2,9 @@ package com.septaalfauzan.meotime.presentation.limit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.septaalfauzan.meotime.domain.AppLabelProvider
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
+import com.septaalfauzan.meotime.domain.appLabelProviderFrom
 import com.septaalfauzan.meotime.domain.limit.DEFAULT_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.limit.MAX_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.limit.clampLimitMinutes
@@ -157,6 +159,7 @@ private val WEEKENDS = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 class WeeklyLimitViewModel(
     private val requestedPackageName: String?,
     private val installedAppsProvider: InstalledAppsProvider,
+    private val appLabelProvider: AppLabelProvider = appLabelProviderFrom(installedAppsProvider),
     private val useCases: MeotimeUseCases,
 ) : ViewModel() {
 
@@ -400,13 +403,11 @@ class WeeklyLimitViewModel(
     /**
      * The display label for [packageName], falling back to the package id.
      *
-     * A blank platform label is treated as no label: the id is a worse label but a truthful one,
+     * The label comes from the single-package seam, not a launcher scan: this screen has one
+     * package to name, and the platform read is off Main in the implementation that supplies it.
+     * A blank or absent label is treated as no label: the id is a worse label but a truthful one,
      * and it is the value the row is keyed on.
      */
-    private fun appLabel(packageName: String): String =
-        installedAppsProvider.getInstalledApps()
-            .firstOrNull { it.packageName == packageName }
-            ?.appName
-            ?.takeIf { it.isNotBlank() }
-            ?: packageName
+    private suspend fun appLabel(packageName: String): String =
+        appLabelProvider.labelFor(packageName)?.takeIf { it.isNotBlank() } ?: packageName
 }

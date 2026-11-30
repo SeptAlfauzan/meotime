@@ -10,6 +10,7 @@ import com.septaalfauzan.meotime.domain.InstalledApp
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -382,5 +384,47 @@ class AddAppViewModelTest {
         viewModel.confirm { navigated += it }
 
         assertEquals(listOf("com.example.tiktok", "com.example.tiktok"), navigated)
+    }
+
+    /**
+     * The platform read is a suspend call, so a provider that has not answered leaves the screen
+     * loading instead of blocking the constructor. A synchronous read would hang before the gate
+     * could be completed.
+     */
+    @Test
+    fun platformReadStaysLoadingUntilTheProviderAnswers() = runTest {
+        val gate = CompletableDeferred<List<InstalledApp>>()
+        val viewModel = newViewModel(installedAppsProvider = InstalledAppsProvider { gate.await() })
+
+        assertTrue(viewModel.state.value.loading)
+
+        gate.complete(listOf(InstalledApp("com.example.late", "Late")))
+        advanceUntilIdle()
+
+        assertEquals(listOf("com.example.late"), viewModel.state.value.apps.map { it.packageName })
+        assertFalse(viewModel.state.value.loading)
+    }
+
+    /** A throwing platform read is a retryable error, not a crash during destination composition. */
+    @Test
+    fun platformReadFailureBecomesRetryableError() = runTest {
+        var failing = true
+        val provider = InstalledAppsProvider {
+            if (failing) throw IllegalStateException("package manager down")
+            else listOf(InstalledApp("com.example.recovered", "Recovered"))
+        }
+        val viewModel = newViewModel(installedAppsProvider = provider)
+
+        assertTrue(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.loading)
+
+        failing = false
+        viewModel.retry()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.error)
+        assertFalse(state.loading)
+        assertEquals(listOf("com.example.recovered"), state.apps.map { it.packageName })
     }
 }

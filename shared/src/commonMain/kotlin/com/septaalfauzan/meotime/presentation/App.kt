@@ -12,11 +12,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.septaalfauzan.meotime.data.local.TodayKey
 import com.septaalfauzan.meotime.domain.AppIconProvider
+import com.septaalfauzan.meotime.domain.AppLabelProvider
 import com.septaalfauzan.meotime.domain.InstalledAppCheck
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
 import com.septaalfauzan.meotime.domain.NotificationPermissionRequest
 import com.septaalfauzan.meotime.domain.PermissionNavigator
 import com.septaalfauzan.meotime.domain.PermissionStatusProvider
+import com.septaalfauzan.meotime.domain.appLabelProviderFrom
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
 import com.septaalfauzan.meotime.presentation.navigation.AppNavHost
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -46,6 +48,8 @@ data class MeotimeAppDependencies(
     /** Starts the monitoring foreground service. Called once, when onboarding completes. */
     val startMonitoring: () -> Unit,
     val installedAppsProvider: InstalledAppsProvider,
+    /** Live label for one package; hosts with a single-package platform lookup should supply it. */
+    val appLabelProvider: AppLabelProvider = appLabelProviderFrom(installedAppsProvider),
     val installedAppCheck: InstalledAppCheck,
     val appIconProvider: AppIconProvider,
     val deepLink: DeepLinkRequest? = null,

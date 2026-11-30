@@ -7,6 +7,7 @@ import com.septaalfauzan.meotime.domain.AppIconProvider
 import com.septaalfauzan.meotime.domain.InstalledApp
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,8 +83,9 @@ data class AddAppUiState(
  * that has not answered yet throws `NoSuchElementException` inside the view model scope, which is a
  * crash, and a repository that answers later would leave the screen stuck.
  *
- * **Failures are states.** A failed read replaces the state with [AddAppUiState.error] and cancels
- * the collection (which would otherwise hold the last good answer forever); [retry] re-subscribes.
+ * **Failures are states.** A failed platform or database read replaces the state with
+ * [AddAppUiState.error] and cancels the old jobs (which would otherwise hold the last good answer
+ * forever); [retry] re-reads the platform list and re-subscribes.
  * The replacement is a full reset, the same shape as the dashboard's, rather than a retained list
  * under an error flag: the screen presents the error *instead of* the list, so keeping the list
  * would publish state nothing renders and that reads as "these rows are current" to every reader
@@ -95,30 +97,58 @@ data class AddAppUiState(
  * and the limit step's own insert would then be rejected as a duplicate.
  */
 class AddAppViewModel(
-    installedAppsProvider: InstalledAppsProvider,
+    private val installedAppsProvider: InstalledAppsProvider,
     private val appIconProvider: AppIconProvider,
     private val useCases: MeotimeUseCases,
 ) : ViewModel() {
 
-    private val allInstalled: List<InstalledApp> = installedAppsProvider.getInstalledApps()
+    /** Last platform answer. Empty until the suspend read completes; UI code reads only this snapshot. */
+    private var allInstalled: List<InstalledApp> = emptyList()
 
     /**
      * Whether the platform offered anything at all. A fact about the provider, not about the
-     * observed read, so it is computed once and published on every state write — the zero state
-     * needs it to tell "nothing left to add" from "this device offers nothing", and both look like
-     * an empty list otherwise.
+     * observed read, so it is computed once the platform read answers and published on every state
+     * write — the zero state needs it to tell "nothing left to add" from "this device offers
+     * nothing", and both look like an empty list otherwise.
      */
-    private val hasPlatformApps: Boolean = allInstalled.isNotEmpty()
+    private var hasPlatformApps: Boolean = false
 
     private val _state = MutableStateFlow(AddAppUiState())
     val state: StateFlow<AddAppUiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
     private var observeJob: Job? = null
     private var iconJob: Job? = null
 
     init {
-        loadIcons()
-        observe()
+        load()
+    }
+
+    /**
+     * The platform read is suspend and may block: launching it keeps the destination composable
+     * while the provider works. Icons and the monitored-set subscription start only after a list
+     * exists; a failure replaces the state with [AddAppUiState.error] and [retry] runs it all again.
+     */
+    private fun load() {
+        loadJob?.cancel()
+        _state.update { it.copy(loading = it.apps.isEmpty(), error = false) }
+        loadJob = viewModelScope.launch {
+            val apps = try {
+                installedAppsProvider.getInstalledApps()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Stop the previous subscription: its next emission would overwrite the error.
+                observeJob?.cancel()
+                iconJob?.cancel()
+                _state.value = AddAppUiState(loading = false, error = true)
+                return@launch
+            }
+            allInstalled = apps
+            hasPlatformApps = apps.isNotEmpty()
+            loadIcons()
+            observe()
+        }
     }
 
     private fun loadIcons() {
@@ -136,9 +166,9 @@ class AddAppViewModel(
         }
     }
 
-    /** Re-reads the monitored set: the retry behind the error state, and a manual refresh. */
+    /** Re-reads the platform list and the monitored set: the retry behind the error state. */
     fun retry() {
-        observe()
+        load()
     }
 
     fun select(packageName: String) {
