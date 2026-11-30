@@ -34,15 +34,16 @@ class InstalledAppsProviderAndroid(private val context: Context) : InstalledApps
             .distinctBy { it.packageName }
             .sortedBy { it.appName }
     }
-
-    private fun launchableActivities(
-        packageManager: PackageManager,
-        intent: Intent,
-    ): List<ResolveInfo> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, 0)
-        }
 }
+
+/** Shared by the full add-app list and the one-package label lookup so both read the same label. */
+internal fun launchableActivities(
+    packageManager: PackageManager,
+    intent: Intent,
+): List<ResolveInfo> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.queryIntentActivities(intent, 0)
+    }

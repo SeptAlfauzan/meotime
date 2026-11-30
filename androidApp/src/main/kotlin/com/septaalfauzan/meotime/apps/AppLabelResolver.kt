@@ -1,6 +1,7 @@
 package com.septaalfauzan.meotime.apps
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,12 +29,26 @@ class AppLabelResolver(private val context: Context) {
      */
     fun isInstalled(packageName: String): Boolean = applicationInfoOrNull(packageName) != null
 
-    /** Live label for one package, or `null` when uninstalled or blank. */
-    fun labelFor(packageName: String): String? =
-        applicationInfoOrNull(packageName)
-            ?.loadLabel(context.packageManager)
+    /**
+     * Live label for one package, or `null` when uninstalled, blank, or the host itself.
+     *
+     * The label comes from the launcher activity, the same source `InstalledAppsProviderAndroid`
+     * uses for the add-app list. An application-level label can differ when an activity overrides
+     * it; using that here would make the limit editor persist a name the user never picked.
+     */
+    fun labelFor(packageName: String): String? {
+        if (packageName == context.packageName) return null
+        val packageManager = context.packageManager
+        val launcherIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(packageName)
+        return launchableActivities(packageManager, launcherIntent)
+            .mapNotNull { it.activityInfo }
+            .firstOrNull()
+            ?.loadLabel(packageManager)
             ?.toString()
             ?.takeIf { it.isNotBlank() }
+    }
 
     /** Adapts this resolver to the `fun interface` the presentation layer depends on. */
     fun asInstalledAppCheck(): InstalledAppCheck = InstalledAppCheck { packageName ->

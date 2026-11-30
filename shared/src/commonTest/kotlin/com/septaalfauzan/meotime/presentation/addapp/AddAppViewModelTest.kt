@@ -408,11 +408,23 @@ class AddAppViewModelTest {
     /** A throwing platform read is a retryable error, not a crash during destination composition. */
     @Test
     fun platformReadFailureBecomesRetryableError() = runTest {
-        val viewModel = newViewModel(
-            installedAppsProvider = InstalledAppsProvider { throw IllegalStateException("package manager down") },
-        )
+        var failing = true
+        val provider = InstalledAppsProvider {
+            if (failing) throw IllegalStateException("package manager down")
+            else listOf(InstalledApp("com.example.recovered", "Recovered"))
+        }
+        val viewModel = newViewModel(installedAppsProvider = provider)
 
         assertTrue(viewModel.state.value.error)
         assertFalse(viewModel.state.value.loading)
+
+        failing = false
+        viewModel.retry()
+        advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertFalse(state.error)
+        assertFalse(state.loading)
+        assertEquals(listOf("com.example.recovered"), state.apps.map { it.packageName })
     }
 }
