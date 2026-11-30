@@ -5,8 +5,10 @@ package com.septaalfauzan.meotime.presentation.limit
 import com.septaalfauzan.meotime.FakeRepository
 import com.septaalfauzan.meotime.FakeTodayKey
 import com.septaalfauzan.meotime.data.repository.ScreenTimeRepository
+import com.septaalfauzan.meotime.domain.AppLabelProvider
 import com.septaalfauzan.meotime.domain.InstalledApp
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
+import com.septaalfauzan.meotime.domain.appLabelProviderFrom
 import com.septaalfauzan.meotime.domain.limit.MAX_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.limit.MIN_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
@@ -39,7 +41,7 @@ private const val LABEL = "Instagram"
 private class FlakyAppsProvider(private val apps: List<InstalledApp>) : InstalledAppsProvider {
     var failing = false
 
-    override fun getInstalledApps(): List<InstalledApp> {
+    override suspend fun getInstalledApps(): List<InstalledApp> {
         if (failing) throw IllegalStateException("package manager unavailable")
         return apps
     }
@@ -109,9 +111,11 @@ class SetLimitViewModelTest {
         packageName: String? = PACKAGE,
         repository: ScreenTimeRepository = this.repository,
         installedAppsProvider: InstalledAppsProvider = installed,
+        appLabelProvider: AppLabelProvider = appLabelProviderFrom(installedAppsProvider),
     ) = SetLimitViewModel(
         requestedPackageName = packageName,
         installedAppsProvider = installedAppsProvider,
+        appLabelProvider = appLabelProvider,
         useCases = MeotimeUseCases(repository, today),
     )
 
@@ -598,5 +602,42 @@ class SetLimitViewModelTest {
         // the state does not hold.
         assertEquals("1 min", formatLimitMinutes(0))
         assertEquals("24 hours", formatLimitMinutes(2000))
+    }
+
+    /** One package's label must come from the single-package seam, not a full launcher scan. */
+    @Test
+    fun appNameComesFromLabelProviderWithoutFullScan() = runTest {
+        var providerCalls = 0
+        val counting = InstalledAppsProvider {
+            providerCalls++
+            listOf(InstalledApp(PACKAGE, "Wrong"))
+        }
+        val viewModel = newViewModel(
+            installedAppsProvider = counting,
+            appLabelProvider = AppLabelProvider { "Instagram" },
+        )
+
+        assertEquals("Instagram", viewModel.state.value.appName)
+        assertEquals(0, providerCalls)
+    }
+
+    /** A failing single-package label read is the same retryable error as a failing scan was. */
+    @Test
+    fun labelProviderFailureIsRetryable() = runTest {
+        var failing = true
+        val provider = AppLabelProvider {
+            if (failing) throw IllegalStateException("package manager down") else "Instagram"
+        }
+        val viewModel = newViewModel(appLabelProvider = provider)
+
+        assertTrue(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.canSave)
+
+        failing = false
+        viewModel.retry()
+
+        val state = viewModel.state.value
+        assertFalse(state.error)
+        assertEquals("Instagram", state.appName)
     }
 }

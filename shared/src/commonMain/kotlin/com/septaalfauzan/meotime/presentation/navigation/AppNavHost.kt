@@ -182,6 +182,7 @@ AddAppViewModel(
                     WeeklyLimitViewModel(
                         requestedPackageName = requestedPackage,
                         installedAppsProvider = deps.installedAppsProvider,
+                        appLabelProvider = deps.appLabelProvider,
                         useCases = deps.useCases,
                     )
                 }
@@ -197,6 +198,7 @@ AddAppViewModel(
                     SetLimitViewModel(
                         requestedPackageName = requestedPackage,
                         installedAppsProvider = deps.installedAppsProvider,
+                        appLabelProvider = deps.appLabelProvider,
                         useCases = deps.useCases,
                     )
                 }

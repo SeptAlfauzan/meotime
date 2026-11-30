@@ -7,6 +7,8 @@ import android.content.pm.ResolveInfo
 import android.os.Build
 import com.septaalfauzan.meotime.domain.InstalledApp
 import com.septaalfauzan.meotime.domain.InstalledAppsProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Launcher-visible apps, which is the closest thing Android offers to "apps the user can limit":
@@ -18,10 +20,10 @@ import com.septaalfauzan.meotime.domain.InstalledAppsProvider
  */
 class InstalledAppsProviderAndroid(private val context: Context) : InstalledAppsProvider {
 
-    override fun getInstalledApps(): List<InstalledApp> {
+    override suspend fun getInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
         val packageManager = context.packageManager
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return launchableActivities(packageManager, launcherIntent)
+        launchableActivities(packageManager, launcherIntent)
             .mapNotNull { resolveInfo ->
                 val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
                 val packageName = activityInfo.packageName

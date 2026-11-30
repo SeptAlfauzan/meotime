@@ -10,9 +10,15 @@ data class InstalledApp(
     val appName: String,
 )
 
-/** Platform seam: Android implements it with `PackageManager`; iOS has no equivalent yet. */
+/**
+ * Platform seam: Android implements it with `PackageManager`; iOS has no equivalent yet.
+ *
+ * The read is suspend because enumerating launcher activities and loading every label is a
+ * blocking platform call. Implementations offload it; callers must not wrap it in a blocking
+ * wait on a thread they need to stay responsive.
+ */
 fun interface InstalledAppsProvider {
-    fun getInstalledApps(): List<InstalledApp>
+    suspend fun getInstalledApps(): List<InstalledApp>
 }
 
 /**

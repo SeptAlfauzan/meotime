@@ -181,14 +181,16 @@ class AppContainer(private val context: Context) {
      * [deepLink] is what `MainActivity` read off the launch intent; the navigation host turns it
      * into the `appsettings/{packageName}` destination.
      */
-    fun toDependencies(deepLink: DeepLinkRequest?): MeotimeAppDependencies =
-        MeotimeAppDependencies(
+    fun toDependencies(deepLink: DeepLinkRequest?): MeotimeAppDependencies {
+        val appLabelResolver = AppLabelResolver(context)
+        return MeotimeAppDependencies(
             useCases = MeotimeUseCases(repository, todayKey),
             todayKey = todayKey,
             permissionStatusProvider = PermissionStatusProvider { PermissionChecks.status(context) },
             permissionNavigator = PermissionActions(context),
             installedAppsProvider = InstalledAppsProviderAndroid(context),
-            installedAppCheck = AppLabelResolver(context).asInstalledAppCheck(),
+            appLabelProvider = appLabelResolver.asAppLabelProvider(),
+            installedAppCheck = appLabelResolver.asInstalledAppCheck(),
             appIconProvider = appIconProvider,
             // The launcher lives in the Activity, so the shared graph only ever sees the request
             // shape. Null host is a dropped request, not a crash: there is no visible surface to
@@ -200,4 +202,5 @@ class AppContainer(private val context: Context) {
             deepLink = deepLink,
             weeklyLimitsEnabled = BuildConfig.FLAVOR == "pro",
         )
+    }
 }
