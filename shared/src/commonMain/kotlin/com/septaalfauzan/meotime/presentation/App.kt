@@ -103,7 +103,7 @@ val LocalDependencies = staticCompositionLocalOf<MeotimeAppDependencies> {
  */
 @Composable
 fun App(dependencies: MeotimeAppDependencies) {
-    val languageCode by dependencies.useCases.observeAppLanguage().collectAsState(initial = "en")
+    val languageCode by dependencies.useCases.observeAppLanguage().collectAsState(initial = AppLanguage.EN.code)
     val strings = stringsFor(AppLanguage.fromCode(languageCode))
 
     CompositionLocalProvider(
