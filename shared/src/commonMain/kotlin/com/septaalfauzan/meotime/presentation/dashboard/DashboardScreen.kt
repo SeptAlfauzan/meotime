@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +58,7 @@ import com.septaalfauzan.meotime.presentation.format.formatPeriodButton
 import com.septaalfauzan.meotime.presentation.format.formatPeriodSubtitle
 import com.septaalfauzan.meotime.presentation.format.formatStatDuration
 import com.septaalfauzan.meotime.presentation.format.formatUsage
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.limit.formatLimitMinutes
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
@@ -81,8 +86,10 @@ fun DashboardScreen(
     viewModel: DashboardViewModel,
     onAddApp: () -> Unit,
     onOpenApp: (String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val anchor = state.today ?: state.stats?.period?.start
     // The date the rows resolve their limits against. Rows are rendered only from the branches
@@ -111,6 +118,15 @@ fun DashboardScreen(
                     if (anchor != null) showPicker = true
                 },
             )
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.size(MeotimeTokens.controls.minTouchTarget),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = strings.settingsTitle,
+                )
+            }
         }
         Spacer(Modifier.height(spacing.md))
 
