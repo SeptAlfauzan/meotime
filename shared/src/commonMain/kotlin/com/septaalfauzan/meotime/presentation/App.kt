@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.septaalfauzan.meotime.data.local.TodayKey
@@ -20,6 +22,9 @@ import com.septaalfauzan.meotime.domain.PermissionNavigator
 import com.septaalfauzan.meotime.domain.PermissionStatusProvider
 import com.septaalfauzan.meotime.domain.appLabelProviderFrom
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
+import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
+import com.septaalfauzan.meotime.presentation.i18n.stringsFor
 import com.septaalfauzan.meotime.presentation.navigation.AppNavHost
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
 import com.septaalfauzan.meotime.presentation.theme.MonochromeTheme
@@ -98,7 +103,13 @@ val LocalDependencies = staticCompositionLocalOf<MeotimeAppDependencies> {
  */
 @Composable
 fun App(dependencies: MeotimeAppDependencies) {
-    CompositionLocalProvider(LocalDependencies provides dependencies) {
+    val languageCode by dependencies.useCases.observeAppLanguage().collectAsState(initial = "en")
+    val strings = stringsFor(AppLanguage.fromCode(languageCode))
+
+    CompositionLocalProvider(
+        LocalDependencies provides dependencies,
+        LocalAppStrings provides strings,
+    ) {
         MonochromeTheme {
             Box(
                 modifier = Modifier
