@@ -20,6 +20,7 @@ import com.septaalfauzan.meotime.monitoring.NotificationController
 import com.septaalfauzan.meotime.monitoring.OverlayManager
 import com.septaalfauzan.meotime.monitoring.TrackerRenderer
 import com.septaalfauzan.meotime.monitoring.UsageTrackerController
+import com.septaalfauzan.meotime.monitoring.UsageTrackerGate
 import com.septaalfauzan.meotime.permission.PermissionActions
 import com.septaalfauzan.meotime.permission.PermissionChecks
 import com.septaalfauzan.meotime.presentation.DeepLinkRequest
@@ -28,6 +29,7 @@ import com.septaalfauzan.meotime.presentation.overlay.SleepingCatOverlayAnimatio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
@@ -92,13 +94,11 @@ class AppContainer(private val context: Context) {
     internal var notificationPermissionHost: NotificationPermissionHost? = null
 
     /**
-     * Set by service teardown before the controller hide is posted. A foreground change already
-     * suspended in the repository can still resume after `core.detach()`; its tracker decision is
-     * dropped here instead of queuing an open behind the hide. `resumeTracking` re-opens the gate
-     * when the service starts again in the same process.
+     * Combined tracker gate: service teardown plus the user's usage-overlay setting. Teardown sets
+     * the stop flag before the controller hide is posted; turning the setting off hides a pill
+     * already on screen. The limit blocker does not pass through this gate — it is enforcement.
      */
-    @Volatile
-    private var trackerStopped = false
+    private val trackerGate = UsageTrackerGate { usageTrackerController.onSessionClosed() }
 
     val coreMutex = Mutex()
 
@@ -127,7 +127,7 @@ class AppContainer(private val context: Context) {
             if (snapshot == null) usageTrackerController.onSessionClosed()
             notificationController.onSessionChanged(snapshot)
         },
-        onUsageTrackerDecision = { if (!trackerStopped) usageTrackerController.onSessionOpened(it) },
+        onUsageTrackerDecision = { if (trackerGate.isEnabled()) usageTrackerController.onSessionOpened(it) },
     )
 
     init {
@@ -140,8 +140,8 @@ class AppContainer(private val context: Context) {
             // already queued by a core IO callback. Queue order then decides every render post.
             eventDispatcher = Dispatchers.Main,
             // Re-read on main when the open actually runs: an IO-side check can be stale after
-            // teardown posts its hide.
-            isEnabled = { !trackerStopped },
+            // teardown or after the user turns the usage-overlay setting off.
+            isEnabled = { trackerGate.isEnabled() },
         )
         overlayManager.onTrackerTap = { usageTrackerController.onPillTapped() }
         notifier = AndroidNotifier(context)
@@ -151,17 +151,23 @@ class AppContainer(private val context: Context) {
             scope = scope,
         )
         scope.launch { SleepingCatOverlayAnimation.preload() }
+        // Apply the user's usage-overlay setting for the life of the process: the gate suppresses
+        // the pill and hides one already shown. The limit blocker is untouched.
+        scope.launch {
+            MeotimeUseCases(repository, todayKey).observeUsageOverlayEnabled().collect { enabled ->
+                trackerGate.setOverlayEnabled(enabled)
+            }
+        }
     }
 
     /** Teardown gate: drop any tracker decision still in flight, then post the hide. */
     internal fun stopTracking() {
-        trackerStopped = true
-        usageTrackerController.onSessionClosed()
+        trackerGate.stopTracking()
     }
 
     /** A restarted service in this process must be able to show the pill again. */
     internal fun resumeTracking() {
-        trackerStopped = false
+        trackerGate.resumeTracking()
     }
 
     /**
