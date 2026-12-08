@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.septaalfauzan.meotime.presentation.format.formatUsage
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -64,6 +65,7 @@ fun OverlayScreen(
     sleepingCatComposition: LottieComposition? = null,
 ) {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val progress = if (limitSeconds > 0) {
         (usageSeconds.toFloat() / limitSeconds.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -100,11 +102,11 @@ fun OverlayScreen(
                     composition = sleepingCat,
                     progress = { sleepingCatProgress },
                 ),
-                contentDescription = "Sleeping cat",
+                contentDescription = strings.sleepingCatContentDescription,
                 modifier = Modifier.size(width = 300.dp, height = 268.dp),
             )
             Text(
-                text = "Time\u2019s up",
+                text = strings.timesUp,
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 36.sp,
                     lineHeight = 40.sp,
@@ -115,7 +117,7 @@ fun OverlayScreen(
             )
             Spacer(Modifier.height(spacing.sm))
             Text(
-                text = "You\u2019ve reached your daily limit for $appName. Take a little break \u2014 you\u2019ve earned it.",
+                text = strings.timesUpBody(appName),
                 modifier = Modifier.width(300.dp),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 17.sp,
@@ -147,7 +149,8 @@ fun OverlayScreen(
                     )
                 }
                 Text(
-                    text = "${formatUsage(usageSeconds)} / ${formatUsage(limitSeconds)}",
+                    text = "${formatUsage(usageSeconds, strings = strings)} / " +
+                        formatUsage(limitSeconds, strings = strings),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -164,7 +167,7 @@ fun OverlayScreen(
                     .height(56.dp),
             ) {
                 Text(
-                    text = "Leave app",
+                    text = strings.leaveApp,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -178,7 +181,7 @@ fun OverlayScreen(
                 borderWidth = 2.dp,
             ) {
                 Text(
-                    text = "Manage restriction",
+                    text = strings.manageRestriction,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                 )

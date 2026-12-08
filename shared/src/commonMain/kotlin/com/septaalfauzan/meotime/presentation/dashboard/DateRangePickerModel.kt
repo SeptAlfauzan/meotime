@@ -1,5 +1,7 @@
 package com.septaalfauzan.meotime.presentation.dashboard
 
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -150,12 +152,7 @@ fun monthGrid(firstOfMonth: LocalDate): List<LocalDate?> {
     return cells
 }
 
-fun formatPickerMonth(firstOfMonth: LocalDate): String {
-    val months = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December",
-    )
-    return "${months[firstOfMonth.month.ordinal]} ${firstOfMonth.year}"
-}
+fun formatPickerMonth(firstOfMonth: LocalDate, strings: AppStrings = englishStrings): String =
+    "${strings.fullMonths[firstOfMonth.month.ordinal]} ${firstOfMonth.year}"
 
 private fun firstOfMonth(date: LocalDate): LocalDate = LocalDate(date.year, date.month, 1)

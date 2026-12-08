@@ -3,6 +3,8 @@ package com.septaalfauzan.meotime.presentation.dashboard
 import com.septaalfauzan.meotime.domain.model.DailyUsagePoint
 import com.septaalfauzan.meotime.domain.model.HourlyUsagePoint
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
+import com.septaalfauzan.meotime.presentation.format.formatCardPeriodLabel
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -54,11 +56,12 @@ class ScreenTimeStatsBuilderTest {
             hourly = hourly,
         )
 
-        assertEquals("Total today", stats.eyebrow)
-        assertEquals("Thu, Nov 5", stats.periodLabel)
+        assertEquals("Total today", statsEyebrow(stats.filter, englishStrings))
+        assertEquals("Thu, Nov 5", formatCardPeriodLabel(stats.filter, stats.period, englishStrings))
         assertEquals(7_200L, stats.totalSeconds)
         assertEquals(7_200L, stats.primarySeconds)
-        assertEquals(listOf("Alpha", "Bravo", "Charlie", "Others"), stats.slices.map { it.label })
+        assertEquals(listOf("Alpha", "Bravo", "Charlie", ""), stats.slices.map { it.label })
+        assertNull(stats.slices[3].packageName)
         assertEquals(ScreenTimeTokens.chartFirst, stats.slices[0].color)
         assertEquals(ScreenTimeTokens.chartOthers, stats.slices[3].color)
         assertEquals(600L, stats.slices[3].usageSeconds)
@@ -109,8 +112,8 @@ class ScreenTimeStatsBuilderTest {
             hourly = emptyList(),
         )
 
-        assertEquals("Daily average", stats.eyebrow)
-        assertEquals("2 days", stats.periodLabel)
+        assertEquals("Daily average", statsEyebrow(stats.filter, englishStrings))
+        assertEquals("2 days", formatCardPeriodLabel(stats.filter, stats.period, englishStrings))
         assertEquals(400L, stats.totalSeconds)
         assertEquals(200L, stats.primarySeconds)
         assertEquals(2, stats.columns.size)
@@ -131,7 +134,7 @@ class ScreenTimeStatsBuilderTest {
             hourly = emptyList(),
         )
 
-        assertEquals("vs prior day", stats.comparisonLabel)
+        assertEquals("vs prior day", statsComparisonLabel(stats.filter, englishStrings))
         assertNull(stats.comparisonPercent)
         assertEquals(ComparisonDirection.FLAT, stats.comparisonDirection)
     }

@@ -27,13 +27,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.septaalfauzan.meotime.presentation.format.formatPeriodSummary
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTextButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
 import kotlinx.datetime.LocalDate
-
-private val WeekdayHeaders = listOf("S", "M", "T", "W", "T", "F", "S")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +46,7 @@ internal fun DateRangePickerSheet(
     var draft by remember(initialFilter, today) {
         mutableStateOf(initialDatePickerState(initialFilter, today))
     }
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
 
     ModalBottomSheet(
@@ -61,35 +62,35 @@ internal fun DateRangePickerSheet(
                 .padding(bottom = spacing.xl),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            Text("Select dates", style = MaterialTheme.typography.titleLarge)
+            Text(strings.selectDates, style = MaterialTheme.typography.titleLarge)
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 if (draft.mode == PickerMode.SINGLE_DAY) {
-                    MeotimeButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Single day") }
+                    MeotimeButton(onClick = {}, modifier = Modifier.weight(1f)) { Text(strings.singleDay) }
                 } else {
                     MeotimeOutlinedButton(
                         onClick = { draft = draft.selectMode(PickerMode.SINGLE_DAY, today) },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Single day") }
+                    ) { Text(strings.singleDay) }
                 }
                 if (draft.mode == PickerMode.DATE_RANGE) {
-                    MeotimeButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("Date range") }
+                    MeotimeButton(onClick = {}, modifier = Modifier.weight(1f)) { Text(strings.dateRange) }
                 } else {
                     MeotimeOutlinedButton(
                         onClick = { draft = draft.selectMode(PickerMode.DATE_RANGE, today) },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Date range") }
+                    ) { Text(strings.dateRange) }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                PresetButton("Today", Modifier.weight(1f)) {
+                PresetButton(strings.today, Modifier.weight(1f)) {
                     draft = draft.selectPreset(PickerPreset.TODAY, today)
                 }
-                PresetButton("Yesterday", Modifier.weight(1f)) {
+                PresetButton(strings.yesterday, Modifier.weight(1f)) {
                     draft = draft.selectPreset(PickerPreset.YESTERDAY, today)
                 }
-                PresetButton("Last 7 days", Modifier.weight(1f)) {
+                PresetButton(strings.last7Days, Modifier.weight(1f)) {
                     draft = draft.selectPreset(PickerPreset.LAST_7_DAYS, today)
                 }
             }
@@ -97,29 +98,30 @@ internal fun DateRangePickerSheet(
             MonthHeader(
                 draft = draft,
                 today = today,
+                strings = strings,
                 onPrevious = { draft = draft.previousMonth(today) },
                 onNext = { draft = draft.nextMonth(today) },
             )
-            WeekdayHeader()
+            WeekdayHeader(strings)
             CalendarGrid(
                 draft = draft,
                 today = today,
                 onDateClick = { date -> draft = draft.tapDate(date, today) },
             )
             Text(
-                formatPeriodSummary(draft.toFilter(today), today),
+                formatPeriodSummary(draft.toFilter(today), today, strings),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 MeotimeOutlinedButton(onClick = onDismissRequest, modifier = Modifier.weight(1f)) {
-                    Text("Cancel")
+                    Text(strings.cancel)
                 }
                 MeotimeButton(
                     onClick = { onApply(draft.toFilter(today)) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Apply")
+                    Text(strings.apply)
                 }
             }
         }
@@ -141,26 +143,27 @@ private fun PresetButton(label: String, modifier: Modifier, onClick: () -> Unit)
 private fun MonthHeader(
     draft: DatePickerState,
     today: LocalDate,
+    strings: AppStrings,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
     val canGoNext = draft.nextMonth(today) != draft
     Row(verticalAlignment = Alignment.CenterVertically) {
-        MeotimeTextButton(onClick = onPrevious) { Text("Previous") }
+        MeotimeTextButton(onClick = onPrevious) { Text(strings.previous) }
         Text(
-            formatPickerMonth(draft.visibleMonth),
+            formatPickerMonth(draft.visibleMonth, strings),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
         )
-        MeotimeTextButton(onClick = onNext, enabled = canGoNext) { Text("Next") }
+        MeotimeTextButton(onClick = onNext, enabled = canGoNext) { Text(strings.next) }
     }
 }
 
 @Composable
-private fun WeekdayHeader() {
+private fun WeekdayHeader(strings: AppStrings) {
     Row(Modifier.fillMaxWidth()) {
-        WeekdayHeaders.forEach { label ->
+        strings.pickerWeekdayHeaders.forEach { label ->
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,

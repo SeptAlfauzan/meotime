@@ -58,7 +58,9 @@ import com.septaalfauzan.meotime.presentation.format.formatPeriodButton
 import com.septaalfauzan.meotime.presentation.format.formatPeriodSubtitle
 import com.septaalfauzan.meotime.presentation.format.formatStatDuration
 import com.septaalfauzan.meotime.presentation.format.formatUsage
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
 import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
 import com.septaalfauzan.meotime.presentation.limit.formatLimitMinutes
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
@@ -103,16 +105,16 @@ fun DashboardScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    "Meotime",
+                    strings.dashboardTitle,
                     style = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp),
                 )
                 Text(
-                    anchor?.let { formatPeriodSubtitle(state.statsFilter, it) } ?: "",
+                    anchor?.let { formatPeriodSubtitle(state.statsFilter, it, strings) } ?: "",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             DatePill(
-                label = anchor?.let { formatPeriodButton(state.statsFilter, it) } ?: "Dates",
+                label = anchor?.let { formatPeriodButton(state.statsFilter, it, strings) } ?: strings.dates,
                 enabled = anchor != null,
                 onClick = {
                     if (anchor != null) showPicker = true
@@ -157,7 +159,7 @@ fun DashboardScreen(
         if (!state.loading && today != null && !state.error && state.apps.isNotEmpty()) {
             Spacer(Modifier.height(spacing.md))
             MeotimeButton(onClick = onAddApp, modifier = Modifier.fillMaxWidth()) {
-                Text("Add app")
+                Text(strings.addApp)
             }
         }
     }
@@ -273,9 +275,10 @@ private fun MonitoredAppRow(
     usage: AppUsageSummary?,
     onClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val row = dashboardRow(app, today)
     val range = statsFilter is StatsFilter.DateRange
-    val rangeRow = if (range) dashboardRangeRow(app, usage) else null
+    val rangeRow = if (range) dashboardRangeRow(app, usage, strings) else null
     val effectiveLimit = effectiveLimitMinutes(app, today)
     val spacing = MeotimeTokens.spacing
 
@@ -302,7 +305,7 @@ private fun MonitoredAppRow(
                     Text(app.appName, style = MaterialTheme.typography.titleMedium)
                     if (!app.installed) {
                         Text(
-                            "No longer installed",
+                            strings.noLongerInstalled,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -310,18 +313,22 @@ private fun MonitoredAppRow(
                 }
                 Text(
                     if (range) {
-                        "${formatStatDuration(usage?.totalSeconds ?: 0L)} total"
+                        "${formatStatDuration(usage?.totalSeconds ?: 0L, strings)} ${strings.totalSuffix}"
                     } else {
                         when {
                             // Free rows keep the stored daily limit beside the usage, exactly as
                             // they have always printed it.
-                            !app.usesWeeklyLimits -> "${formatUsage(app.todayUsageSeconds)} / ${app.dailyLimitMinutes} min"
+                            !app.usesWeeklyLimits ->
+                                "${formatUsage(app.todayUsageSeconds, strings = strings)} / " +
+                                    "${app.dailyLimitMinutes} ${strings.minSuffix}"
                             // A weekly row with a limit shows the value its weekday carries, so the
                             // two screens that print limits say the same number.
-                            effectiveLimit != null -> "${formatUsage(app.todayUsageSeconds)} / ${formatLimitMinutes(effectiveLimit)} min"
+                            effectiveLimit != null ->
+                                "${formatUsage(app.todayUsageSeconds, strings = strings)} / " +
+                                    "${formatLimitMinutes(effectiveLimit, strings)} ${strings.minSuffix}"
                             // A weekly row on a day the schedule leaves unlimited says only the
                             // usage; the status line under it carries the "No limit today" reading.
-                            else -> formatUsage(app.todayUsageSeconds)
+                            else -> formatUsage(app.todayUsageSeconds, strings = strings)
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -335,7 +342,7 @@ private fun MonitoredAppRow(
                     .clearAndSetSemantics { },
             )
             Text(
-                rangeRow?.status ?: appStatusLabel(row),
+                rangeRow?.status ?: appStatusLabel(row, strings),
                 style = if (!range && row.limitReached) {
                     MaterialTheme.typography.labelLarge
                 } else {
@@ -358,6 +365,7 @@ private fun MonitoredAppRow(
  */
 @Composable
 private fun DashboardSkeleton(modifier: Modifier = Modifier) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val transition = rememberInfiniteTransition(label = "dashboard-skeleton")
     val alpha by transition.animateFloat(
@@ -373,7 +381,7 @@ private fun DashboardSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Loading today's app usage" },
+            .semantics { contentDescription = strings.loadingTodaysAppUsage },
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         repeat(3) {
@@ -407,42 +415,44 @@ private fun SkeletonBar(widthFraction: Float, height: Dp) {
 
 @Composable
 private fun DashboardEmpty(onAddApp: () -> Unit) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("No monitored apps", style = MaterialTheme.typography.titleMedium)
+        Text(strings.noMonitoredApps, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(spacing.xs))
         Text(
-            "Add an app and Meotime will start counting how long you use it today.",
+            strings.addAnAppAndStartCounting,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(spacing.md))
         MeotimeButton(onClick = onAddApp) {
-            Text("Add your first app")
+            Text(strings.addYourFirstApp)
         }
     }
 }
 
 @Composable
 private fun DashboardError(onRetry: () -> Unit) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Couldn't load your apps", style = MaterialTheme.typography.titleMedium)
+        Text(strings.couldntLoadApps, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(spacing.xs))
         Text(
-            "Your limits and usage are safe. Try reading them again.",
+            strings.limitsAndUsageSafeTryAgain,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(spacing.md))
         MeotimeOutlinedButton(onClick = onRetry) {
-            Text("Try again")
+            Text(strings.tryAgain)
         }
     }
 }
@@ -452,7 +462,11 @@ internal data class DashboardRangeRow(
     val status: String,
 )
 
-internal fun dashboardRangeRow(app: MonitoredApp, usage: AppUsageSummary?): DashboardRangeRow {
+internal fun dashboardRangeRow(
+    app: MonitoredApp,
+    usage: AppUsageSummary?,
+    strings: AppStrings = englishStrings,
+): DashboardRangeRow {
     val average = usage?.dailyAverageSeconds ?: 0L
     // A weekly app's range row speaks about the week: the average, and nothing about a daily
     // budget — the `· limit N min` copy and its progress arithmetic are the Free row's.
@@ -465,12 +479,12 @@ internal fun dashboardRangeRow(app: MonitoredApp, usage: AppUsageSummary?): Dash
         else -> (average.toFloat() / (app.dailyLimitMinutes * 60L).toFloat()).coerceIn(0f, 1f)
     }
     val copy = if (isWeekly) {
-        "${formatStatDuration(average)} per day on average"
+        strings.perDayOnAverage(formatStatDuration(average, strings))
     } else {
-        "${formatStatDuration(average)} per day on average · limit ${app.dailyLimitMinutes} min"
+        strings.perDayOnAverageLimit(formatStatDuration(average, strings), app.dailyLimitMinutes)
     }
     return DashboardRangeRow(
         progress = progress,
-        status = if (app.enabled) copy else "Monitoring paused · $copy",
+        status = if (app.enabled) copy else "${strings.monitoringPausedPrefix}$copy",
     )
 }

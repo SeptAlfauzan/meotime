@@ -3,7 +3,6 @@ package com.septaalfauzan.meotime.presentation.dashboard
 import com.septaalfauzan.meotime.domain.model.DailyUsagePoint
 import com.septaalfauzan.meotime.domain.model.HourlyUsagePoint
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
-import com.septaalfauzan.meotime.presentation.format.formatCardPeriodLabel
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -52,19 +51,8 @@ internal class ScreenTimeStatsBuilder {
         return ScreenTimeStats(
             filter = filter,
             period = period,
-            eyebrow = when (filter) {
-                StatsFilter.Today -> "Total today"
-                is StatsFilter.SingleDay -> "Total"
-                is StatsFilter.DateRange -> "Daily average"
-            },
-            periodLabel = formatCardPeriodLabel(filter, period),
             totalSeconds = total,
             primarySeconds = primary,
-            comparisonLabel = when (filter) {
-                StatsFilter.Today -> "vs yesterday"
-                is StatsFilter.SingleDay -> "vs prior day"
-                is StatsFilter.DateRange -> "vs prior period"
-            },
             comparisonPercent = comparisonPercent,
             comparisonDirection = direction,
             slices = definitions.map { it.slice },
@@ -102,7 +90,7 @@ internal class ScreenTimeStatsBuilder {
                 packageNames = remainder.mapTo(mutableSetOf()) { it.packageName },
                 slice = ScreenTimeSlice(
                     packageName = null,
-                    label = "Others",
+                    label = "",
                     color = ScreenTimeTokens.chartOthers,
                     usageSeconds = remainder.sumOf { currentByApp[it.packageName] ?: 0L },
                 ),

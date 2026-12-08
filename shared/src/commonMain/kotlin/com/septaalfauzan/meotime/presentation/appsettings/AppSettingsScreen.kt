@@ -42,6 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.septaalfauzan.meotime.presentation.dashboard.appStatusLabel
 import com.septaalfauzan.meotime.presentation.format.formatUsage
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.limit.formatLimitMinutes
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
@@ -85,6 +86,7 @@ fun AppSettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
 
     // Returning to this destination re-runs the read: the limit editor may have changed the row
@@ -104,28 +106,27 @@ fun AppSettingsScreen(
         val app = state.app
         when {
             state.missingArgument -> AppSettingsMessage(
-                title = "Couldn't open this app",
-                message = "Meotime doesn't know which app this page is for. Go back and pick it from your apps.",
-                actionLabel = "Go back",
+                title = strings.couldntOpenThisApp,
+                message = strings.couldntOpenThisAppBody,
+                actionLabel = strings.goBack,
                 onAction = onBack,
             )
 
             state.loading && app == null -> AppSettingsSkeleton()
 
             state.error -> AppSettingsMessage(
-                title = "Couldn't load this app",
+                title = strings.couldntLoadThisApp,
                 // Names no app: the error state is not a full reset any more, but the label it would
                 // print could be a stale one, and a stale name is worse than none.
-                message = "Meotime couldn't read this app's settings. Your limits are safe. Try again.",
-                actionLabel = "Try again",
+                message = strings.couldntLoadAppSettingsBody,
+                actionLabel = strings.tryAgain,
                 onAction = viewModel::retry,
             )
 
             app == null -> AppSettingsMessage(
-                title = "Not monitored any more",
-                message = "Meotime isn't watching this app, so there's nothing to change here. " +
-                    "Add it again from your apps if you want a limit on it.",
-                actionLabel = "Back to my apps",
+                title = strings.notMonitoredTitle,
+                message = strings.notMonitoredBody,
+                actionLabel = strings.backToMyApps,
                 onAction = onBack,
             )
 
@@ -159,6 +160,7 @@ private fun AppSettingsContent(
     onConfirmRemove: () -> Unit,
 ) {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val app = state.app ?: return
     val row = state.row
 
@@ -177,23 +179,33 @@ private fun AppSettingsContent(
 
         if (state.showsUninstallNotice) {
             AppSettingsNotice(
-                label = "No longer installed",
-                message = "${state.displayName} is not on this device any more. Meotime keeps its limit " +
-                    "in case you install it again, and no longer counts time in it.",
+                label = strings.noLongerInstalled,
+                message = strings.noLongerInstalledNoticeBody(state.displayName),
             )
             Spacer(Modifier.height(spacing.sm))
         }
 
-        AppSettingsStatRow(label = "Used today", value = formatUsage(state.usageSeconds))
+        AppSettingsStatRow(
+            label = strings.usedToday,
+            value = formatUsage(state.usageSeconds, strings = strings),
+        )
         AppSettingsStatRow(
             // Weekly apps print their weekday's limit as "Today's limit"; Free rows keep the
             // stored daily limit. When the schedule is empty today, [AppSettingsUiState.noLimitToday]
             // makes the value read "No limit today" instead of a number.
-            label = if (app.usesWeeklyLimits) "Today's limit" else "Daily limit",
-            value = if (state.noLimitToday) "No limit today" else formatLimitMinutes(state.limitMinutes),
+            label = if (app.usesWeeklyLimits) strings.todaysLimit else strings.dailyLimit,
+            value = if (state.noLimitToday) {
+                strings.noLimitToday
+            } else {
+                formatLimitMinutes(state.limitMinutes, strings)
+            },
         )
         if (row != null) {
-            AppSettingsStatRow(label = "Status", value = appStatusLabel(row), emphasised = true)
+            AppSettingsStatRow(
+                label = strings.status,
+                value = appStatusLabel(row, strings),
+                emphasised = true,
+            )
             // The bar is a redundant second channel: the row above states the same thing in words,
         // so it is hidden from the screen reader rather than read out as a bare percentage.
             LinearProgressIndicator(
@@ -210,7 +222,7 @@ private fun AppSettingsContent(
             enabled = !state.removing,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Change daily limit")
+            Text(strings.changeDailyLimit)
         }
         Spacer(Modifier.height(spacing.md))
 
@@ -229,14 +241,14 @@ private fun AppSettingsContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Monitoring", style = MaterialTheme.typography.titleSmall)
+                    Text(strings.monitoring, style = MaterialTheme.typography.titleSmall)
                     Text(
                         // Also the reason a pause stops counting rather than just warning: a paused
                         // app is not measured at all, so its usage reading is a frozen number.
                         if (state.paused) {
-                            "Paused — time in this app is not being counted"
+                            strings.monitoringOffBody
                         } else {
-                            "On — Meotime counts time in this app"
+                            strings.monitoringOnBody
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -254,11 +266,14 @@ private fun AppSettingsContent(
         }
         if (state.updateFailed) {
             AppSettingsNotice(
-                label = "Not changed",
+                label = strings.notChanged,
                 // The verb comes from what was *asked for*, not from the row: a write that did not
                 // land leaves the row as it was, so the row cannot name which action failed.
-                message = "Meotime couldn't ${if (state.requestedEnabled == false) "pause" else "resume"} " +
-                    "${state.displayName}. Nothing was changed — try again.",
+                message = if (state.requestedEnabled == false) {
+                    strings.couldntPauseBody(state.displayName)
+                } else {
+                    strings.couldntResumeBody(state.displayName)
+                },
             )
             Spacer(Modifier.height(spacing.sm))
         }
@@ -273,7 +288,7 @@ private fun AppSettingsContent(
 
         Spacer(Modifier.height(spacing.lg))
         MeotimeOutlinedButton(onClick = onBack, enabled = !state.removing, modifier = Modifier.fillMaxWidth()) {
-            Text("Back")
+            Text(strings.back)
         }
     }
 }
@@ -293,6 +308,7 @@ private fun AppSettingsRemoval(
     onConfirmRemove: () -> Unit,
 ) {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
 
     if (!state.removeRequested) {
         MeotimeOutlinedButton(
@@ -300,26 +316,24 @@ private fun AppSettingsRemoval(
             enabled = state.canRequestRemove,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Remove from my apps")
+            Text(strings.removeFromMyApps)
         }
         return
     }
 
     AppSettingsNotice(
-        label = "Remove this app?",
+        label = strings.removeThisApp,
         message = if (state.showsUninstallNotice) {
-            "${state.displayName} is already uninstalled. Removing it clears its limit and stops " +
-                "Meotime watching it."
+            strings.removeUninstalledBody(state.displayName)
         } else {
-            "Meotime will stop counting time in ${state.displayName} and take it off your list. " +
-                "The time recorded today is kept."
+            strings.removeBody(state.displayName)
         },
     )
     if (state.removeFailed) {
         Spacer(Modifier.height(spacing.xs))
         AppSettingsNotice(
-            label = "Not removed",
-            message = "Meotime couldn't remove ${state.displayName}. Nothing was changed — try again.",
+            label = strings.notRemoved,
+            message = strings.couldntRemoveBody(state.displayName),
         )
     }
     Spacer(Modifier.height(spacing.sm))
@@ -334,14 +348,14 @@ private fun AppSettingsRemoval(
             enabled = state.canConfirmRemove,
             modifier = Modifier.weight(1f),
         ) {
-            Text(if (state.removing) "Removing…" else "Yes, remove")
+            Text(if (state.removing) strings.removing else strings.yesRemove)
         }
         MeotimeOutlinedButton(
             onClick = onCancelRemove,
             enabled = !state.removing,
             modifier = Modifier.weight(1f),
         ) {
-            Text("Keep it")
+            Text(strings.keepIt)
         }
     }
 }
@@ -436,6 +450,7 @@ private fun AppSettingsMessage(
 @Composable
 private fun AppSettingsSkeleton() {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val transition = rememberInfiniteTransition(label = "app-settings-skeleton")
     val alpha by transition.animateFloat(
         initialValue = 0.35f,
@@ -450,7 +465,7 @@ private fun AppSettingsSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "Loading app settings" },
+            .semantics(mergeDescendants = true) { contentDescription = strings.loadingAppSettings },
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         SkeletonBar(widthFraction = 0.6f, height = 22.dp, alpha = alpha)

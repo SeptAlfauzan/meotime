@@ -26,8 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.septaalfauzan.meotime.domain.limit.DEFAULT_LIMIT_MINUTES
-import com.septaalfauzan.meotime.domain.model.WeeklyLimits
 import com.septaalfauzan.meotime.presentation.format.formatUsage
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -95,6 +96,7 @@ private fun WeeklyLimitEditor(
     onSaved: () -> Unit,
 ) {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val editing = !state.saving
 
     Column(
@@ -102,7 +104,7 @@ private fun WeeklyLimitEditor(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
-        Text("Set time limit", style = MaterialTheme.typography.titleLarge)
+        Text(strings.setTimeLimit, style = MaterialTheme.typography.titleLarge)
         Text(state.appName, style = MaterialTheme.typography.titleMedium)
         Text(
             state.packageName.orEmpty(),
@@ -112,7 +114,7 @@ private fun WeeklyLimitEditor(
         Spacer(Modifier.height(spacing.lg))
 
         Text(
-            "Quick set",
+            strings.quickSet,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -128,7 +130,7 @@ private fun WeeklyLimitEditor(
                     enabled = editing,
                     contentPadding = MeotimeTokens.controls.textButtonContentPadding,
                 ) {
-                    Text(quickSetLabel(quickSet))
+                    Text(quickSetLabel(quickSet, strings))
                 }
             }
         }
@@ -139,17 +141,23 @@ private fun WeeklyLimitEditor(
         }
         Spacer(Modifier.height(spacing.lg))
 
-        val daysLabel = if (state.limitedDays == 1) "day" else "days"
+        val daysLabel = if (state.limitedDays == 1) {
+            strings.dayLabelSingular
+        } else {
+            strings.dayLabelPlural
+        }
         Text(
-            "Tap a time to change it. ${state.limitedDays} $daysLabel limited, " +
-                    // The weekly total is read through the opt-in day-aware rendering so a total
-                    // over a day reads as days ("1 day 4 hours"), not as a clamped "24 hours".
-                    "weekly total ${
-                        formatUsage(
-                            state.weeklyTotalMinutes * 60L,
-                            includeDays = true
-                        )
-                    }.",
+            // The weekly total is read through the opt-in day-aware rendering so a total
+            // over a day reads as days ("1 day 4 hours"), not as a clamped "24 hours".
+            strings.tapTimeToChange(
+                state.limitedDays,
+                daysLabel,
+                formatUsage(
+                    state.weeklyTotalMinutes * 60L,
+                    includeDays = true,
+                    strings = strings,
+                ),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -160,25 +168,24 @@ private fun WeeklyLimitEditor(
             // exist and the write still have failed, and hiding the failure claims success.
             state.saveFailed -> {
                 SetLimitNotice(
-                    label = "Not saved",
-                    message = "Meotime couldn't save this week's limits. Nothing was changed — try again.",
+                    label = strings.notSaved,
+                    message = strings.couldntSaveWeeklyLimitsBody,
                 )
                 Spacer(Modifier.height(spacing.sm))
             }
 
             state.alreadyMonitored -> {
                 SetLimitNotice(
-                    label = "Already monitored",
-                    message = "${state.appName} is on your list. Saving updates this week's limits.",
+                    label = strings.alreadyMonitored,
+                    message = strings.alreadyMonitoredWeeklyBody(state.appName),
                 )
                 Spacer(Modifier.height(spacing.sm))
             }
 
             state.saveConflict -> {
                 SetLimitNotice(
-                    label = "Not saved",
-                    message = "${state.appName} was added to your list somewhere else, so Meotime left its " +
-                            "limits alone. Go to your apps to change them from there.",
+                    label = strings.notSaved,
+                    message = strings.saveConflictWeeklyBody(state.appName),
                 )
                 Spacer(Modifier.height(spacing.sm))
                 MeotimeOutlinedButton(
@@ -187,7 +194,7 @@ private fun WeeklyLimitEditor(
                     onClick = onBackToApps,
                     contentPadding = MeotimeTokens.controls.textButtonContentPadding,
                 ) {
-                    Text("Back to my apps")
+                    Text(strings.backToMyApps)
                 }
             }
         }
@@ -199,7 +206,7 @@ private fun WeeklyLimitEditor(
         ) {
             // The label is the in-flight signal: the button is disabled *and* says what is
             // happening, so a second tap is refused and the wait is not silent.
-            Text(if (state.saving) "Saving…" else "Save")
+            Text(if (state.saving) strings.saving else strings.save)
         }
     }
 }
@@ -213,6 +220,7 @@ private fun WeeklyLimitDayRow(
     editing: Boolean,
 ) {
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val limited = day in state.enabled
 
     Row(
@@ -230,16 +238,19 @@ private fun WeeklyLimitDayRow(
         )
         Spacer(Modifier.width(spacing.sm))
         Text(
-            with(WeeklyLimits) { day.displayName() },
+            dayDisplayName(day, strings),
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (limited) {
-                    formatLimitMinutes(state.draft.forDay(day) ?: DEFAULT_LIMIT_MINUTES)
+                    formatLimitMinutes(
+                        state.draft.forDay(day) ?: DEFAULT_LIMIT_MINUTES,
+                        strings,
+                    )
                 } else {
-                    "No limit"
+                    strings.noLimit
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (limited) {
@@ -252,16 +263,23 @@ private fun WeeklyLimitDayRow(
                 onClick = { viewModel.openDayPicker(day) },
                 enabled = editing && limited,
             ) {
-                Icon(imageVector = Icons.Default.ChevronRight, contentDescription = "Arrow")
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = strings.arrowContentDescription,
+                )
             }
         }
     }
 }
 
+/** The localized full name of a weekday, indexed by [DayOfWeek.ordinal] (Monday = 0). */
+internal fun dayDisplayName(day: DayOfWeek, strings: AppStrings): String =
+    strings.fullWeekdays[day.ordinal]
+
 /** The quick-set chip labels, one per [QuickSet] value. */
-private fun quickSetLabel(quickSet: QuickSet): String = when (quickSet) {
-    QuickSet.DAILY -> "Daily"
-    QuickSet.WEEKDAYS -> "Weekdays"
-    QuickSet.WEEKENDS -> "Weekends"
-    QuickSet.CLEAR -> "Clear"
+private fun quickSetLabel(quickSet: QuickSet, strings: AppStrings): String = when (quickSet) {
+    QuickSet.DAILY -> strings.quickSetDaily
+    QuickSet.WEEKDAYS -> strings.quickSetWeekdays
+    QuickSet.WEEKENDS -> strings.quickSetWeekends
+    QuickSet.CLEAR -> strings.quickSetClear
 }

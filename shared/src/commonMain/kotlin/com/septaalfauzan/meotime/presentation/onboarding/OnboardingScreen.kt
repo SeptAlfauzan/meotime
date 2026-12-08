@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTextButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -134,6 +135,7 @@ private fun OnboardingControls(
     onPermissionsContinue: () -> Unit,
     onStart: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .widthIn(max = 480.dp)
@@ -153,14 +155,14 @@ private fun OnboardingControls(
                     onClick = onWelcomeContinue,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Continue")
+                    Text(strings.continueLabel)
                 }
             }
 
             OnboardingPage.Permissions -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MeotimeTextButton(onClick = onBack) {
-                        Text("Back")
+                        Text(strings.back)
                     }
                     Spacer(Modifier.width(MeotimeTokens.spacing.sm))
                     MeotimeButton(
@@ -168,7 +170,7 @@ private fun OnboardingControls(
                         enabled = allGranted,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Continue")
+                        Text(strings.continueLabel)
                     }
                 }
             }
@@ -176,7 +178,7 @@ private fun OnboardingControls(
             OnboardingPage.Ready -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MeotimeTextButton(onClick = onBack) {
-                        Text("Back")
+                        Text(strings.back)
                     }
                     Spacer(Modifier.width(MeotimeTokens.spacing.sm))
                     MeotimeButton(
@@ -184,7 +186,7 @@ private fun OnboardingControls(
                         enabled = allGranted && !saving,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(if (saving) "Saving…" else "Start MeoTime")
+                        Text(if (saving) strings.saving else strings.startMeoTime)
                     }
                 }
             }

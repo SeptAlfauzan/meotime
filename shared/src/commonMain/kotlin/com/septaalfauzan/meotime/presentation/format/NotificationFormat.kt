@@ -1,5 +1,8 @@
 package com.septaalfauzan.meotime.presentation.format
 
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
+
 /**
  * The running-total text the persistent notification shows while an app is in the foreground:
  * `"<app> · <usage> / <limit>"`. A day with no limit drops the slash segment — `"<app> ·
@@ -12,14 +15,15 @@ fun formatSessionNotificationText(
     appName: String,
     liveSeconds: Long,
     limitSeconds: Long?,
+    strings: AppStrings = englishStrings,
 ): String = buildString {
     // Mid-dot, not a hyphen or a colon: a hyphen is ambiguous against the negative-looking
     // difference between usage and limit, a colon wraps on narrow shade rows.
     append(appName)
     append(" \u00B7 ")
-    append(formatShortDuration(liveSeconds))
+    append(formatShortDuration(liveSeconds, strings))
     limitSeconds?.let {
         append(" / ")
-        append(formatShortDuration(it))
+        append(formatShortDuration(it, strings))
     }
 }

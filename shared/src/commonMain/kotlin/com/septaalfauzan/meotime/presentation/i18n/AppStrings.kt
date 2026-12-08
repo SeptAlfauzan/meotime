@@ -12,6 +12,19 @@ data class AppStrings(
     val selected: String,
     val goBack: String,
     val tryAgain: String,
+    val loadingApp: String,
+    val loadingAppSettings: String,
+    val loadingInstalledApps: String,
+
+    // Duration vocabulary
+    val secondsUnit: String,
+    val secondsShortSuffix: String,
+    val minutesShortSuffix: String,
+    val hoursShortSuffix: String,
+    val hourSingular: String,
+    val hourPlural: String,
+    val overlayHourSingular: String,
+    val overlayHourPlural: String,
 
     // Dashboard
     val dashboardTitle: String,
@@ -48,6 +61,7 @@ data class AppStrings(
     val vsPriorDay: String,
     val vsPriorPeriod: String,
     val others: String,
+    val hourLabels: List<String>,
 
     // Date range picker
     val selectDates: String,
@@ -59,6 +73,12 @@ data class AppStrings(
     val today: String,
     val yesterday: String,
     val last7Days: String,
+    val daysCount: (Int) -> String,
+    val pickerWeekdayHeaders: List<String>,
+    val fullMonths: List<String>,
+    val shortMonths: List<String>,
+    val shortWeekdays: List<String>,
+    val fullWeekdays: List<String>,
 
     // Add app
     val addAnAppTitle: String,
@@ -129,6 +149,18 @@ data class AppStrings(
     val sameDailyLimitForEveryDay: (String) -> String,
     val removeLimitFor: (String) -> String,
     val removeLimitsForAllDays: String,
+    val setDailyLimit: String,
+    val perDay: String,
+    val presetLabel: (String) -> String,
+    val customLimit: String,
+    val quickSetDaily: String,
+    val quickSetWeekdays: String,
+    val quickSetWeekends: String,
+    val quickSetClear: String,
+    val presetThirtyMinutes: String,
+    val presetOneHour: String,
+    val presetTwoHours: String,
+    val arrowContentDescription: String,
 
     // Onboarding
     val welcomeTitle: String,
@@ -166,6 +198,7 @@ data class AppStrings(
     val leftSuffix: String,
     val ofConnector: String,
     val percentOfDailyLimitUsed: (Int) -> String,
+    val trackerPillDescription: (String, Long, Long, Int, Boolean) -> String,
 
     // Settings
     val settingsTitle: String,
@@ -183,7 +216,7 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     AppLanguage.ID -> indonesianStrings
 }
 
-private val englishStrings = AppStrings(
+internal val englishStrings = AppStrings(
     appName = "MeoTime",
     back = "Back",
     retry = "Retry",
@@ -194,6 +227,18 @@ private val englishStrings = AppStrings(
     selected = "Selected",
     goBack = "Go back",
     tryAgain = "Try again",
+    loadingApp = "Loading app",
+    loadingAppSettings = "Loading app settings",
+    loadingInstalledApps = "Loading installed apps",
+
+    secondsUnit = "sec",
+    secondsShortSuffix = "s",
+    minutesShortSuffix = "m",
+    hoursShortSuffix = "h",
+    hourSingular = "hour",
+    hourPlural = "hours",
+    overlayHourSingular = "hr",
+    overlayHourPlural = "hrs",
 
     dashboardTitle = "Meotime",
     addApp = "Add app",
@@ -228,6 +273,7 @@ private val englishStrings = AppStrings(
     vsPriorDay = "vs prior day",
     vsPriorPeriod = "vs prior period",
     others = "Others",
+    hourLabels = listOf("12a", "4a", "8a", "12p", "4p", "8p"),
 
     selectDates = "Select dates",
     singleDay = "Single day",
@@ -238,6 +284,18 @@ private val englishStrings = AppStrings(
     today = "Today",
     yesterday = "Yesterday",
     last7Days = "Last 7 days",
+    daysCount = { count -> "$count days" },
+    pickerWeekdayHeaders = listOf("S", "M", "T", "W", "T", "F", "S"),
+    fullMonths = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ),
+    shortMonths = listOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ),
+    shortWeekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    fullWeekdays = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
 
     addAnAppTitle = "Add an app",
     addAppSubtitle = "Pick an app to monitor. Meotime counts how long you use it each day.",
@@ -317,6 +375,18 @@ private val englishStrings = AppStrings(
     sameDailyLimitForEveryDay = { appName -> "$appName · same daily limit for every day" },
     removeLimitFor = { dayName -> "Remove limit for $dayName" },
     removeLimitsForAllDays = "Remove limits for all days",
+    setDailyLimit = "Set daily limit",
+    perDay = "per day",
+    presetLabel = { value -> "Preset: $value" },
+    customLimit = "Custom limit",
+    quickSetDaily = "Daily",
+    quickSetWeekdays = "Weekdays",
+    quickSetWeekends = "Weekends",
+    quickSetClear = "Clear",
+    presetThirtyMinutes = "30 min",
+    presetOneHour = "1 hr",
+    presetTwoHours = "2 hr",
+    arrowContentDescription = "Arrow",
 
     welcomeTitle = "MeoTime",
     welcomeBody = "Manage your screen time for your better life.",
@@ -351,6 +421,10 @@ private val englishStrings = AppStrings(
     leftSuffix = "left",
     ofConnector = "of",
     percentOfDailyLimitUsed = { percent -> "$percent% of daily limit used" },
+    trackerPillDescription = { appName, usageSeconds, limitSeconds, percent, expanded ->
+        "$appName, $usageSeconds seconds of $limitSeconds, $percent% of daily limit used. " +
+            if (expanded) "Tap to collapse." else "Tap to expand."
+    },
 
     settingsTitle = "Settings",
     usageOverlaySection = "Overlay",
@@ -362,7 +436,7 @@ private val englishStrings = AppStrings(
     versionLabel = "Version 1.0.0",
 )
 
-private val indonesianStrings = AppStrings(
+internal val indonesianStrings = AppStrings(
     appName = "MeoTime",
     back = "Kembali",
     retry = "Coba lagi",
@@ -373,6 +447,18 @@ private val indonesianStrings = AppStrings(
     selected = "Dipilih",
     goBack = "Kembali",
     tryAgain = "Coba lagi",
+    loadingApp = "Memuat aplikasi",
+    loadingAppSettings = "Memuat pengaturan aplikasi",
+    loadingInstalledApps = "Memuat aplikasi terpasang",
+
+    secondsUnit = "detik",
+    secondsShortSuffix = "dtk",
+    minutesShortSuffix = "mnt",
+    hoursShortSuffix = "j",
+    hourSingular = "jam",
+    hourPlural = "jam",
+    overlayHourSingular = "jam",
+    overlayHourPlural = "jam",
 
     dashboardTitle = "Meotime",
     addApp = "Tambah aplikasi",
@@ -407,6 +493,7 @@ private val indonesianStrings = AppStrings(
     vsPriorDay = "vs hari sebelumnya",
     vsPriorPeriod = "vs periode sebelumnya",
     others = "Lainnya",
+    hourLabels = listOf("12ml", "4pg", "8pg", "12sg", "4sr", "8ml"),
 
     selectDates = "Pilih tanggal",
     singleDay = "Satu hari",
@@ -417,6 +504,18 @@ private val indonesianStrings = AppStrings(
     today = "Hari ini",
     yesterday = "Kemarin",
     last7Days = "7 hari terakhir",
+    daysCount = { count -> "$count hari" },
+    pickerWeekdayHeaders = listOf("M", "S", "S", "R", "K", "J", "S"),
+    fullMonths = listOf(
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    ),
+    shortMonths = listOf(
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+        "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+    ),
+    shortWeekdays = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"),
+    fullWeekdays = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"),
 
     addAnAppTitle = "Tambah aplikasi",
     addAppSubtitle = "Pilih aplikasi untuk dipantau. Meotime menghitung berapa lama kamu menggunakannya setiap hari.",
@@ -496,6 +595,18 @@ private val indonesianStrings = AppStrings(
     sameDailyLimitForEveryDay = { appName -> "$appName · batas harian sama untuk setiap hari" },
     removeLimitFor = { dayName -> "Hapus batas untuk $dayName" },
     removeLimitsForAllDays = "Hapus batas untuk semua hari",
+    setDailyLimit = "Atur batas harian",
+    perDay = "per hari",
+    presetLabel = { value -> "Preset: $value" },
+    customLimit = "Batas khusus",
+    quickSetDaily = "Harian",
+    quickSetWeekdays = "Hari kerja",
+    quickSetWeekends = "Akhir pekan",
+    quickSetClear = "Hapus",
+    presetThirtyMinutes = "30 mnt",
+    presetOneHour = "1 jam",
+    presetTwoHours = "2 jam",
+    arrowContentDescription = "Panah",
 
     welcomeTitle = "MeoTime",
     welcomeBody = "Kelola waktu layarmu untuk hidup yang lebih baik.",
@@ -530,6 +641,10 @@ private val indonesianStrings = AppStrings(
     leftSuffix = "tersisa",
     ofConnector = "dari",
     percentOfDailyLimitUsed = { percent -> "$percent% dari batas harian terpakai" },
+    trackerPillDescription = { appName, usageSeconds, limitSeconds, percent, expanded ->
+        "$appName, $usageSeconds detik dari $limitSeconds, $percent% dari batas harian terpakai. " +
+            if (expanded) "Ketuk untuk menutup." else "Ketuk untuk memperluas."
+    },
 
     settingsTitle = "Pengaturan",
     usageOverlaySection = "Overlay",

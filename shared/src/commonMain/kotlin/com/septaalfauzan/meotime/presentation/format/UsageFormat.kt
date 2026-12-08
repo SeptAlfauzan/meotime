@@ -1,5 +1,8 @@
 package com.septaalfauzan.meotime.presentation.format
 
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
+
 /**
  * A recorded duration in the words a person would use.
  *
@@ -22,27 +25,31 @@ package com.septaalfauzan.meotime.presentation.format
  * Seconds appear only below a minute. Above that it would be noise on a dashboard row, and
  * minute granularity is what the rest of the screen already speaks in.
  */
-fun formatUsage(seconds: Long, includeDays: Boolean = false): String {
+fun formatUsage(
+    seconds: Long,
+    includeDays: Boolean = false,
+    strings: AppStrings = englishStrings,
+): String {
     val total = seconds.coerceAtLeast(0L)
-    if (total < 60L) return "$total sec"
+    if (total < 60L) return "$total ${strings.secondsUnit}"
     val minutes = total / 60
     val days = if (includeDays) minutes / 1440 else 0
     val hours = if (includeDays) (minutes % 1440) / 60 else minutes / 60
     val restMinutes = minutes % 60
-    val dayLabel = if (days == 1L) "day" else "days"
-    val hourLabel = if (hours == 1L) "hour" else "hours"
+    val dayLabel = if (days == 1L) strings.dayLabelSingular else strings.dayLabelPlural
+    val hourLabel = if (hours == 1L) strings.hourSingular else strings.hourPlural
     return when {
         days > 0 -> when {
             hours == 0L -> when {
                 restMinutes == 0L -> "$days $dayLabel"
-                else -> "$days $dayLabel ${restMinutes} min"
+                else -> "$days $dayLabel $restMinutes ${strings.minSuffix}"
             }
             restMinutes == 0L -> "$days $dayLabel $hours $hourLabel"
-            else -> "$days $dayLabel $hours $hourLabel $restMinutes min"
+            else -> "$days $dayLabel $hours $hourLabel $restMinutes ${strings.minSuffix}"
         }
-        hours == 0L -> "$minutes min"
+        hours == 0L -> "$minutes ${strings.minSuffix}"
         restMinutes == 0L -> "$hours $hourLabel"
-        else -> "$hours $hourLabel $restMinutes min"
+        else -> "$hours $hourLabel $restMinutes ${strings.minSuffix}"
     }
 }
 
@@ -54,17 +61,17 @@ fun formatUsage(seconds: Long, includeDays: Boolean = false): String {
  * negative readings floor at zero, and a day that overran its limit is never clamped back to 24
  * hours. Only the hour words differ, because the overlay is the one surface copying the boards.
  */
-fun formatOverlayDuration(seconds: Long): String {
+fun formatOverlayDuration(seconds: Long, strings: AppStrings = englishStrings): String {
     val total = seconds.coerceAtLeast(0L)
-    if (total < 60L) return "$total sec"
+    if (total < 60L) return "$total ${strings.secondsUnit}"
     val minutes = total / 60
     val hours = minutes / 60
     val restMinutes = minutes % 60
-    val hourLabel = if (hours == 1L) "hr" else "hrs"
+    val hourLabel = if (hours == 1L) strings.overlayHourSingular else strings.overlayHourPlural
     return when {
-        hours == 0L -> "$minutes min"
+        hours == 0L -> "$minutes ${strings.minSuffix}"
         restMinutes == 0L -> "$hours $hourLabel"
-        else -> "$hours $hourLabel $restMinutes min"
+        else -> "$hours $hourLabel $restMinutes ${strings.minSuffix}"
     }
 }
 
@@ -77,15 +84,15 @@ fun formatOverlayDuration(seconds: Long): String {
  * work. Seconds still appear below a minute, because "0m" next to a limit reads as a bug rather
  * than as a fresh session.
  */
-fun formatShortDuration(seconds: Long): String {
+fun formatShortDuration(seconds: Long, strings: AppStrings = englishStrings): String {
     val total = seconds.coerceAtLeast(0L)
-    if (total < 60L) return "${total}s"
+    if (total < 60L) return "$total${strings.secondsShortSuffix}"
     val minutes = total / 60
     val hours = minutes / 60
     val restMinutes = minutes % 60
     return when {
-        hours == 0L -> "${minutes}m"
-        restMinutes == 0L -> "${hours}h"
-        else -> "${hours}h ${restMinutes}m"
+        hours == 0L -> "$minutes${strings.minutesShortSuffix}"
+        restMinutes == 0L -> "$hours${strings.hoursShortSuffix}"
+        else -> "$hours${strings.hoursShortSuffix} $restMinutes${strings.minutesShortSuffix}"
     }
 }
