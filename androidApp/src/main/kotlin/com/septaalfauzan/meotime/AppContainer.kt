@@ -25,6 +25,10 @@ import com.septaalfauzan.meotime.permission.PermissionActions
 import com.septaalfauzan.meotime.permission.PermissionChecks
 import com.septaalfauzan.meotime.presentation.DeepLinkRequest
 import com.septaalfauzan.meotime.presentation.MeotimeAppDependencies
+import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+
+import com.septaalfauzan.meotime.presentation.i18n.stringsFor
 import com.septaalfauzan.meotime.presentation.overlay.SleepingCatOverlayAnimation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +104,9 @@ class AppContainer(private val context: Context) {
      */
     private val trackerGate = UsageTrackerGate { usageTrackerController.onSessionClosed() }
 
+    @Volatile
+    private var currentStrings: AppStrings = stringsFor(AppLanguage.EN)
+
     val coreMutex = Mutex()
 
     val core = MonitoringCore(
@@ -131,7 +138,9 @@ class AppContainer(private val context: Context) {
     )
 
     init {
-        overlayManager = OverlayManager(context, appIconProvider, scope)
+        val useCases = MeotimeUseCases(repository, todayKey)
+        val appLanguageFlow = useCases.observeAppLanguage()
+        overlayManager = OverlayManager(context, appIconProvider, scope, appLanguageFlow)
         usageTrackerController = UsageTrackerController(
             renderer = TrackerRenderer { overlayManager.renderTracker(it) },
             clock = clock,
@@ -149,12 +158,21 @@ class AppContainer(private val context: Context) {
             notifier = notifier,
             clock = clock,
             scope = scope,
+            stringsProvider = { currentStrings },
         )
         scope.launch { SleepingCatOverlayAnimation.preload() }
+        // Keep app language current for Android-side surfaces outside Compose app tree
+        // (overlay windows and persistent notification).
+        scope.launch {
+            appLanguageFlow.collect { code ->
+                currentStrings = stringsFor(AppLanguage.fromCode(code))
+                notificationController.onStringsChanged()
+            }
+        }
         // Apply the user's usage-overlay setting for the life of the process: the gate suppresses
         // the pill and hides one already shown. The limit blocker is untouched.
         scope.launch {
-            MeotimeUseCases(repository, todayKey).observeUsageOverlayEnabled().collect { enabled ->
+            useCases.observeUsageOverlayEnabled().collect { enabled ->
                 trackerGate.setOverlayEnabled(enabled)
             }
         }

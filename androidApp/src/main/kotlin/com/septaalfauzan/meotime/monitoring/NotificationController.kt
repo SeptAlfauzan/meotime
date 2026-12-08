@@ -1,7 +1,9 @@
 package com.septaalfauzan.meotime.monitoring
 
-import com.septaalfauzan.meotime.monitoring.MonotonicClock
 import com.septaalfauzan.meotime.presentation.format.formatSessionNotificationText
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.stringsFor
+import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +49,7 @@ class NotificationController(
     private val clock: MonotonicClock,
     private val scope: CoroutineScope,
     private val rolloverIntervalMillis: Long = 60_000L,
+    private val stringsProvider: () -> AppStrings = { stringsFor(AppLanguage.EN) },
 ) {
 
     var state: NotificationState = NotificationState.Idle
@@ -106,19 +109,31 @@ class NotificationController(
         notifier.update(next.title(), next.text())
     }
 
-    private fun NotificationState.title(): String = when (this) {
-        NotificationState.Idle -> "Monitoring active"
-        NotificationState.UsageAccessNeeded -> "Usage Access needed"
-        is NotificationState.Session -> snapshot.appName
+    /** Re-publish current state so a language change updates the visible notification. */
+    fun onStringsChanged() {
+        publish(state)
     }
 
-    private fun NotificationState.text(): String = when (this) {
-        NotificationState.Idle -> "Monitoring active"
-        NotificationState.UsageAccessNeeded -> "Tap to grant it again."
-        is NotificationState.Session -> formatSessionNotificationText(
-            snapshot.appName,
-            snapshot.liveSeconds(clock.uptimeMillis()),
-            snapshot.limitSeconds,
-        )
+    private fun NotificationState.title(): String {
+        val strings = stringsProvider()
+        return when (this) {
+            NotificationState.Idle -> strings.monitoringActive
+            NotificationState.UsageAccessNeeded -> strings.usageAccessNeededTitle
+            is NotificationState.Session -> snapshot.appName
+        }
+    }
+
+    private fun NotificationState.text(): String {
+        val strings = stringsProvider()
+        return when (this) {
+            NotificationState.Idle -> strings.monitoringActive
+            NotificationState.UsageAccessNeeded -> strings.usageAccessNeededBody
+            is NotificationState.Session -> formatSessionNotificationText(
+                snapshot.appName,
+                snapshot.liveSeconds(clock.uptimeMillis()),
+                snapshot.limitSeconds,
+                strings,
+            )
+        }
     }
 }

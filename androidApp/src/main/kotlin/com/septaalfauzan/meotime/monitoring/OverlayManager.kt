@@ -10,6 +10,8 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,12 +30,17 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.septaalfauzan.meotime.EXTRA_REQUESTED_PACKAGE
 import com.septaalfauzan.meotime.domain.AppIconProvider
+import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
+import com.septaalfauzan.meotime.presentation.i18n.stringsFor
 import com.septaalfauzan.meotime.presentation.overlay.OverlayScreen
 import com.septaalfauzan.meotime.presentation.overlay.SleepingCatOverlayAnimation
 import com.septaalfauzan.meotime.presentation.overlay.UsageTrackerOverlayScreen
 import com.septaalfauzan.meotime.presentation.theme.MonochromeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -41,6 +48,7 @@ class OverlayManager(
     private val context: Context,
     private val appIconProvider: AppIconProvider,
     private val scope: CoroutineScope,
+    private val appLanguageFlow: Flow<String> = flowOf(AppLanguage.EN.code),
 ) {
 
     private class OverlayLifecycleOwner :
@@ -130,15 +138,19 @@ class OverlayManager(
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setContent {
-                MonochromeTheme {
-                    OverlayScreen(
-                        appName = decision.appName,
-                        usageSeconds = decision.usageSeconds,
-                        limitSeconds = decision.limitSeconds,
-                        onLeave = { leaveApp() },
-                        onManage = { openMeotime(decision.packageName) },
-                        sleepingCatComposition = SleepingCatOverlayAnimation.composition,
-                    )
+                val languageCode by appLanguageFlow.collectAsState(initial = AppLanguage.EN.code)
+                val strings = stringsFor(AppLanguage.fromCode(languageCode))
+                CompositionLocalProvider(LocalAppStrings provides strings) {
+                    MonochromeTheme {
+                        OverlayScreen(
+                            appName = decision.appName,
+                            usageSeconds = decision.usageSeconds,
+                            limitSeconds = decision.limitSeconds,
+                            onLeave = { leaveApp() },
+                            onManage = { openMeotime(decision.packageName) },
+                            sleepingCatComposition = SleepingCatOverlayAnimation.composition,
+                        )
+                    }
                 }
             }
         }
@@ -222,14 +234,18 @@ class OverlayManager(
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
             setContent {
+                val languageCode by appLanguageFlow.collectAsState(initial = AppLanguage.EN.code)
+                val strings = stringsFor(AppLanguage.fromCode(languageCode))
                 val current = trackerFrame
                 if (current != null) {
-                    MonochromeTheme {
-                        UsageTrackerOverlayScreen(
-                            frame = current,
-                            appIcon = trackerIcon,
-                            onTap = { onTrackerTap() },
-                        )
+                    CompositionLocalProvider(LocalAppStrings provides strings) {
+                        MonochromeTheme {
+                            UsageTrackerOverlayScreen(
+                                frame = current,
+                                appIcon = trackerIcon,
+                                onTap = { onTrackerTap() },
+                            )
+                        }
                     }
                 }
             }

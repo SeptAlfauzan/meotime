@@ -199,6 +199,9 @@ data class AppStrings(
     val ofConnector: String,
     val percentOfDailyLimitUsed: (Int) -> String,
     val trackerPillDescription: (String, Long, Long, Int, Boolean) -> String,
+    val monitoringActive: String,
+    val usageAccessNeededTitle: String,
+    val usageAccessNeededBody: String,
 
     // Settings
     val settingsTitle: String,
@@ -425,6 +428,9 @@ internal val englishStrings = AppStrings(
         "$appName, $usageSeconds seconds of $limitSeconds, $percent% of daily limit used. " +
             if (expanded) "Tap to collapse." else "Tap to expand."
     },
+    monitoringActive = "Monitoring active",
+    usageAccessNeededTitle = "Usage Access needed",
+    usageAccessNeededBody = "Tap to grant it again.",
 
     settingsTitle = "Settings",
     usageOverlaySection = "Overlay",
@@ -463,10 +469,10 @@ internal val indonesianStrings = AppStrings(
     dashboardTitle = "Meotime",
     addApp = "Tambah aplikasi",
     noMonitoredApps = "Belum ada aplikasi dipantau",
-    addYourFirstApp = "Tambahkan aplikasi pertamamu",
+    addYourFirstApp = "Tambahkan aplikasi pertama Anda",
     couldntLoadApps = "Tidak bisa memuat aplikasi",
-    addAnAppAndStartCounting = "Tambahkan aplikasi dan Meotime akan mulai menghitung berapa lama kamu menggunakannya hari ini.",
-    limitsAndUsageSafeTryAgain = "Batas dan penggunaanmu aman. Coba muat lagi.",
+    addAnAppAndStartCounting = "Tambahkan aplikasi dan MeoTime akan mulai menghitung berapa lama Anda menggunakannya hari ini.",
+    limitsAndUsageSafeTryAgain = "Batas dan penggunaan Anda aman. Coba muat lagi.",
     loadingTodaysAppUsage = "Memuat penggunaan aplikasi hari ini",
     noLongerInstalled = "Tidak lagi terpasang",
     totalSuffix = "total",
@@ -478,8 +484,8 @@ internal val indonesianStrings = AppStrings(
     lessThanMinuteRemaining = "Kurang dari satu menit tersisa",
     oneMinuteRemaining = "1 menit tersisa",
     minutesRemaining = { n -> "$n menit tersisa" },
-    perDayOnAverage = { average -> "$average per hari rata-rata" },
-    perDayOnAverageLimit = { average, limitMinutes -> "$average per hari rata-rata · batas $limitMinutes mnt" },
+    perDayOnAverage = { average -> "$average rata-rata per hari" },
+    perDayOnAverageLimit = { average, limitMinutes -> "$average rata-rata per hari · batas $limitMinutes mnt" },
     monitoringPausedPrefix = "Pemantauan dijeda · ",
 
     screenTime = "WAKTU LAYAR",
@@ -577,10 +583,10 @@ internal val indonesianStrings = AppStrings(
     alreadyMonitoredDailyBody = { appName, limit -> "$appName ada di daftarmu. Menyimpan akan mengubah batasnya menjadi $limit per hari." },
     alreadyMonitoredWeeklyBody = { appName -> "$appName ada di daftarmu. Menyimpan akan memperbarui batas minggu ini." },
     saveConflictDailyBody = { appName ->
-        "$appName ditambahkan ke daftarmu di tempat lain, jadi Meotime membiarkan batasnya apa adanya. Buka aplikasi Anda untuk mengubahnya dari sana."
+        "$appName ditambahkan ke daftarmu di tempat lain, jadi Meotime membiarkan batasnya apa adanya. Buka daftar aplikasimu untuk mengubahnya dari sana."
     },
     saveConflictWeeklyBody = { appName ->
-        "$appName ditambahkan ke daftarmu di tempat lain, jadi Meotime membiarkan batasnya apa adanya. Buka aplikasi Anda untuk mengubahnya dari sana."
+        "$appName ditambahkan ke daftarmu di tempat lain, jadi Meotime membiarkan batasnya apa adanya. Buka daftar aplikasimu untuk mengubahnya dari sana."
     },
     tapTimeToChange = { limitedDays, dayLabel, weeklyTotal ->
         "Ketuk waktu untuk mengubahnya. $limitedDays $dayLabel dibatasi, total mingguan $weeklyTotal."
@@ -645,6 +651,9 @@ internal val indonesianStrings = AppStrings(
         "$appName, $usageSeconds detik dari $limitSeconds, $percent% dari batas harian terpakai. " +
             if (expanded) "Ketuk untuk menutup." else "Ketuk untuk memperluas."
     },
+    monitoringActive = "Pemantauan aktif",
+    usageAccessNeededTitle = "Akses penggunaan diperlukan",
+    usageAccessNeededBody = "Ketuk untuk memberikannya lagi.",
 
     settingsTitle = "Pengaturan",
     usageOverlaySection = "Overlay",
