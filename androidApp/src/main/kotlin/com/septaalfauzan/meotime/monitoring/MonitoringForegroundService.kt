@@ -7,8 +7,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.content.pm.ServiceInfo
+import android.util.Log
 import android.os.Build
 import android.os.IBinder
 import com.septaalfauzan.meotime.AppContainer
@@ -31,14 +33,15 @@ import kotlinx.coroutines.sync.withLock
  */
 private sealed interface PollWindow {
     /** The window resolved to a package, or to `null` meaning the foreground app went away. */
-    data class Foreground(val packageName: String?) : PollWindow
+    data class Foreground(val packageName: String?, val events: List<RawUsageEvent>) : PollWindow
 
     /**
      * "This window said nothing about the foreground" — not a package, and not the `null` that
-     * means "the foreground app went away". An object so it is compared by identity and can never
-     * collide with a real package name.
+     * means "the foreground app went away". [stoppedPackages] rides along so a stopped-only
+     * window can still retire a recents-return candidate without being read as a foreground
+     * change (a delayed in-app `STOPPED` must not close the live session).
      */
-    data object NoSignal : PollWindow
+    data class NoSignal(val stoppedPackages: List<String>) : PollWindow
 }
 
 /**
@@ -69,6 +72,8 @@ class MonitoringForegroundService : Service() {
     private var screenOn = true
     private var watermarkMillis = 0L
     private var lastForeground: String? = null
+    private var homePackageName: String? = null
+    private var lastNonHostForeground: String? = null
 
     /**
      * Screen-off is not a usage event, so without this the session of whatever was in the
@@ -105,6 +110,14 @@ class MonitoringForegroundService : Service() {
         // keep the wake lock alive with nothing to detect. The broadcast only fires on a
         // transition, so a later screen-on is still what starts the loop.
         screenOn = isScreenOn(this)
+        // Recents host for B′ return reconstruction; resolved once (HOME package is stable
+        // per device). Null on OEMs without a resolvable home activity — host checks then
+        // match SystemUI only and B′ simply never fires.
+        homePackageName = packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
+        Log.w("MeotimeMonitor", "Home package resolved: $homePackageName")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -194,6 +207,9 @@ class MonitoringForegroundService : Service() {
         // restarts has not lost anything the user would notice at minute scale.
         watermarkMillis = System.currentTimeMillis()
         lastForeground = null
+        // lastNonHostForeground deliberately survives screen off/on: screen-off in recents
+        // followed by unlock lands on home, and tapping the card back must still reconstruct
+        // the return. It is refreshed on every non-host resume, so staleness self-corrects.
         val myGeneration = generation.incrementAndGet()
         pollJob = appContainer.scope.launch {
             while (isActive && myGeneration == generation.get()) {
@@ -237,12 +253,43 @@ class MonitoringForegroundService : Service() {
                 // generation check above is a genuine exit, and that one is `return@launch` because
                 // a bumped generation means this loop is obsolete, not that this tick is a no-op.
                 when (window) {
-                    PollWindow.NoSignal -> continue
+                    is PollWindow.NoSignal -> {
+                        val candidate = lastNonHostForeground
+                        if (candidate != null && isRecentsHostPackage(lastForeground, homePackageName) && candidate in window.stoppedPackages) {
+                            lastNonHostForeground = null
+                        }
+                        continue
+                    }
                     is PollWindow.Foreground -> {
                         val next = window.packageName
+                        val candidate = lastNonHostForeground
+                        // Only retire the candidate while a host is foreground: an in-app
+                        // STOPPED (e.g. a splash activity finishing under a live candidate
+                        // session) must not clear it.
+                        if (candidate != null && isRecentsHostPackage(lastForeground, homePackageName) && hasStoppedPackage(window.events, candidate)) {
+                            lastNonHostForeground = null
+                        }
                         if (next == lastForeground) continue
-                        lastForeground = next
-                        enqueueForegroundChange(next, myGeneration)
+                        val reopen = if (next == null) {
+                            recentsReturnPackage(window.events, lastForeground, lastNonHostForeground, homePackageName)
+                        } else null
+                        if (next == null) {
+                            Log.w(
+                                "MeotimeMonitor",
+                                "null-final window: foreground=$lastForeground candidate=$lastNonHostForeground " +
+                                    "home=$homePackageName reopen=$reopen events=${window.events}",
+                            )
+                        }
+                        if (reopen != null) {
+                            lastForeground = reopen
+                            enqueueForegroundChange(reopen, myGeneration)
+                        } else {
+                            if (next != null && !isRecentsHostPackage(next, homePackageName)) {
+                                lastNonHostForeground = next
+                            }
+                            lastForeground = next
+                            enqueueForegroundChange(next, myGeneration)
+                        }
                     }
                 }
             }
@@ -276,8 +323,13 @@ class MonitoringForegroundService : Service() {
                 add(RawUsageEvent(event.eventType, event.packageName))
             }
         }
-        if (!hasForegroundSignal(events)) return PollWindow.NoSignal
-        return PollWindow.Foreground(parseForegroundPackage(events))
+        if (!hasForegroundSignal(events)) {
+            return PollWindow.NoSignal(
+                events.filter { it.eventType == UsageEvents.Event.ACTIVITY_STOPPED }
+                    .mapNotNull { it.packageName },
+            )
+        }
+        return PollWindow.Foreground(parseForegroundPackage(events), events)
     }
 
     /**

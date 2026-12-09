@@ -8,6 +8,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.runtime.CompositionLocalProvider
@@ -187,6 +188,11 @@ class OverlayManager(
             removeTrackerOnMain()
             return
         }
+        val currentView = trackerView
+        if (currentView != null && !currentView.isAttachedToWindow) {
+            Log.w(TAG, "Tracker view stale, recreating for ${frame.packageName}")
+            clearStaleTrackerViewOnMain(currentView)
+        }
         if (trackerView == null && !createTrackerViewOnMain(frame)) return
         trackerFrame = frame
         if (trackerExpanded != frame.expanded) {
@@ -230,6 +236,16 @@ class OverlayManager(
             // The composable paints the pill; an Android-side background would paint over the
             // app behind it. No key listener: BACK stays with the app underneath.
             background = null
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    // Normal hides null trackerView before removeView, so identity-confirmed
+                    // clears here are system-initiated detaches (e.g. recents), worth logging.
+                    if (clearStaleTrackerViewOnMain(v as ComposeView)) {
+                        Log.w(TAG, "Tracker window detached for ${trackerFrame?.packageName}")
+                    }
+                }
+            })
             setViewTreeLifecycleOwner(lifecycleOwner)
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewTreeViewModelStoreOwner(lifecycleOwner)
@@ -276,6 +292,14 @@ class OverlayManager(
         y = dpToPx(10f)
         layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+
+    private fun clearStaleTrackerViewOnMain(detachedView: ComposeView): Boolean {
+        if (trackerView !== detachedView) return false
+        trackerView = null
+        trackerParams = null
+        trackerExpanded = null
+        return true
     }
 
     private fun removeTrackerOnMain() {
