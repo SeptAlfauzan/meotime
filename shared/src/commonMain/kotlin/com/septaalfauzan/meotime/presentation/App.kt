@@ -116,6 +116,7 @@ fun App(dependencies: MeotimeAppDependencies) {
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
                     .safeContentPadding()
+                    .padding(MeotimeTokens.spacing.screen),
             ) {
                 AppNavHost()
             }
