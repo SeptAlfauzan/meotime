@@ -140,9 +140,9 @@ data class AppSettingsUiState(
     val canToggleMonitoring: Boolean
         get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled && !updatingOverlay
 
-    /** Same guard as monitoring, with its own in-flight flag so the two writes cannot collide. */
+    /** Same guard as monitoring so overlay/monitoring writes cannot interleave. */
     val canToggleOverlay: Boolean
-        get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled && !updatingOverlay
+        get() = canToggleMonitoring
 
     val canRequestRemove: Boolean
         get() = canToggleMonitoring && !removeRequested

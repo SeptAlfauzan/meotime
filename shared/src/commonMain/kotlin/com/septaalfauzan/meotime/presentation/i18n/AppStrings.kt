@@ -207,7 +207,6 @@ data class AppStrings(
 
     // Settings
     val settingsTitle: String,
-    val usageOverlaySection: String,
     val usageOverlayTitle: String,
     val usageOverlayDescription: String,
     val languageSection: String,
@@ -437,7 +436,6 @@ internal val englishStrings = AppStrings(
     usageAccessNeededBody = "Tap to grant it again.",
 
     settingsTitle = "Settings",
-    usageOverlaySection = "Overlay",
     usageOverlayTitle = "Usage overlay",
     usageOverlayDescription = "Show today\u2019s screen time at the top of the screen when you open an app with a time limit.",
     languageSection = "Language",
@@ -662,7 +660,6 @@ internal val indonesianStrings = AppStrings(
     usageAccessNeededBody = "Ketuk untuk memberikannya lagi.",
 
     settingsTitle = "Pengaturan",
-    usageOverlaySection = "Overlay",
     usageOverlayTitle = "Overlay penggunaan",
     usageOverlayDescription = "Tampilkan waktu layar hari ini di bagian atas layar saat Anda membuka aplikasi yang memiliki batas waktu.",
     languageSection = "Bahasa",
