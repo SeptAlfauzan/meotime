@@ -71,3 +71,10 @@ Files: `androidApp/.../monitoring/OverlayManager.kt` only, plus JVM unit test if
 - Baseline mechanism (preferred `FLAG_LAYOUT_IN_SCREEN`) and fallback physical equivalence proof.
 - Recompute trigger mechanism (per-tick check vs config callback), no-churn guard.
 - Helper extraction shape and log wording.
+
+## Revision — B shift-down camera anchor (supersedes centred compact pill above)
+
+- User decision (chat): shift pill down; camera cutout stays on pill area but at most-top position of black pill. Accessibility-overlay route to touch over SystemUI rejected as too heavy (new service, onboarding, Play declaration).
+- Reason: centred pill (bottom = hole centre + 20dp) lies wholly inside status-bar/notification-shade touch zone on devices whose status window bottom ≥ pill bottom (emulator: StatusBar frame [0,0][1080,110], pill [212,2][868,107]) — tap-to-expand dead, SystemUI above `TYPE_APPLICATION_OVERLAY` always wins touches there.
+- Revised anchor: `y = rect.centerY − 8dp` (camera centre 8dp below pill top edge, hole top near pill top edge), clamped ≥ 0. Expanded keeps same top (camera upper area, content below — no headline overlap). Fallback, portrait/top-edge gating, recompute, and no-churn rules unchanged.
+- Effect: pill bottom = centre + 32dp; strip below status window (≈ hole bottom) becomes touchable on typical phones (~22dp) and emulator (~11dp).

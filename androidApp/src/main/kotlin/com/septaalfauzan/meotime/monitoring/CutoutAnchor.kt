@@ -20,19 +20,22 @@ internal data class CutoutRectPx(val top: Int, val bottom: Int)
  *
  * Rules: no top safe inset or no rects -> fallback. Candidate is the rect closest to the top
  * edge; centre beyond [maxAnchorCenterYPx] (stale/canonical side-hole centre mid-screen) ->
- * fallback. Else centre the compact pill on the candidate: `centerY - compactHalfHeightPx`,
- * clamped at 0 so notch centres near the edge keep the pill on screen.
+ * fallback. Else place the candidate centre [topOffsetPx] below the pill top:
+ * `centerY - topOffsetPx`, clamped at 0 so notch centres near the edge keep the pill on screen.
+ * Offset is small (camera near pill top, pill shifted down) so the pill bottom extends below
+ * the status-bar touch zone and stays tappable; centring on the camera would bury the whole
+ * pill under SystemUI touches.
  */
 internal fun trackerAnchorYpx(
     rects: List<CutoutRectPx>,
     safeInsetTopPx: Int,
     fallbackYPx: Int,
-    compactHalfHeightPx: Int,
+    topOffsetPx: Int,
     maxAnchorCenterYPx: Int,
 ): Int {
     if (safeInsetTopPx <= 0 || rects.isEmpty()) return fallbackYPx
     val candidate = rects.minByOrNull { it.top } ?: return fallbackYPx
     val centerY = (candidate.top + candidate.bottom) / 2
     if (centerY > maxAnchorCenterYPx) return fallbackYPx
-    return maxOf(0, centerY - compactHalfHeightPx)
+    return maxOf(0, centerY - topOffsetPx)
 }
