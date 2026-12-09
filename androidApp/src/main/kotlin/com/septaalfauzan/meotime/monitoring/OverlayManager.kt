@@ -2,10 +2,12 @@ package com.septaalfauzan.meotime.monitoring
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.DisplayCutout
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -88,6 +90,16 @@ class OverlayManager(
     private var trackerParams: WindowManager.LayoutParams? = null
     /** Also records the size of the currently attached window, before the frame is published. */
     private var trackerExpanded: Boolean? = null
+
+    /** Last applied anchor Y (physical px); null while hidden, also the log-dedup state. */
+    private var appliedAnchorYpx: Int? = null
+
+    /** Today's visual top expressed physical-from-top: status frame + fixed 10dp. */
+    private val fallbackAnchorYpx: Int by lazy {
+        val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusPx = if (id > 0) context.resources.getDimensionPixelSize(id) else 0
+        statusPx + dpToPx(10f)
+    }
     /** The package whose icon is current; null while the tracker is hidden. */
     private var iconPackageName: String? = null
     private var iconJob: Job? = null
@@ -199,14 +211,34 @@ class OverlayManager(
             trackerExpanded = frame.expanded
             val view = trackerView
             val params = trackerParams
+            val anchorY = currentTrackerAnchorYpx()
             if (view != null && params != null) {
                 params.width = dpToPx(if (frame.expanded) 358f else 250f)
                 params.height = dpToPx(if (frame.expanded) 110f else 40f)
+                params.y = anchorY
                 try {
                     windowManager.updateViewLayout(view, params)
                 } catch (e: Exception) {
                     Log.w(TAG, "Tracker resize failed for ${frame.packageName}", e)
                 }
+                if (appliedAnchorYpx != anchorY) {
+                    appliedAnchorYpx = anchorY
+                    Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
+                }
+            }
+        } else {
+            val view = trackerView
+            val params = trackerParams
+            val anchorY = currentTrackerAnchorYpx()
+            if (view != null && params != null && params.y != anchorY) {
+                params.y = anchorY
+                try {
+                    windowManager.updateViewLayout(view, params)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Tracker anchor update failed for ${frame.packageName}", e)
+                }
+                appliedAnchorYpx = anchorY
+                Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
             }
         }
         if (iconPackageName != frame.packageName) {
@@ -272,9 +304,12 @@ class OverlayManager(
             Log.w(TAG, "Tracker not shown for ${frame.packageName}", e)
             trackerExpanded = null
             trackerParams = null
+            appliedAnchorYpx = null
             return false
         }
         trackerView = view
+        appliedAnchorYpx = params.y
+        Log.i(TAG, "Tracker anchor y=${params.y} for ${frame.packageName}")
         return true
     }
 
@@ -284,12 +319,15 @@ class OverlayManager(
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         // Not focusable keeps the app behind in charge of BACK; not touch-modal sends touches
         // outside this small window to that app. Touches inside it still reach the pill.
+        // Layout-in-screen so y measures from physical screen top, matching display-space
+        // cutout rects used for the anchor.
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = dpToPx(10f)
+        y = currentTrackerAnchorYpx()
         layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
@@ -310,12 +348,31 @@ class OverlayManager(
         trackerIcon = null
         trackerParams = null
         trackerExpanded = null
+        appliedAnchorYpx = null
         val view = trackerView ?: return
         trackerView = null
         try {
             windowManager.removeView(view)
         } catch (_: Exception) {
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun currentDisplayCutout(): DisplayCutout? = windowManager.defaultDisplay.cutout
+
+    /** Physical-from-top pill Y. Portrait top-edge cutout anchors on camera; else fallback. */
+    private fun currentTrackerAnchorYpx(): Int {
+        if (context.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
+            return fallbackAnchorYpx
+        }
+        val cutout = currentDisplayCutout() ?: return fallbackAnchorYpx
+        return trackerAnchorYpx(
+            rects = cutout.boundingRects.map { CutoutRectPx(it.top, it.bottom) },
+            safeInsetTopPx = cutout.safeInsetTop,
+            fallbackYPx = fallbackAnchorYpx,
+            compactHalfHeightPx = dpToPx(20f),
+            maxAnchorCenterYPx = dpToPx(48f),
+        )
     }
 
     private fun dpToPx(dp: Float): Int = (dp * context.resources.displayMetrics.density).roundToInt()
