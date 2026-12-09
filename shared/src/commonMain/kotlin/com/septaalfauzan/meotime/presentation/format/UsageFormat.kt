@@ -91,8 +91,8 @@ fun formatShortDuration(seconds: Long, strings: AppStrings = englishStrings): St
     val hours = minutes / 60
     val restMinutes = minutes % 60
     return when {
-        hours == 0L -> "$minutes${strings.minutesShortSuffix}"
-        restMinutes == 0L -> "$hours${strings.hoursShortSuffix}"
-        else -> "$hours${strings.hoursShortSuffix} $restMinutes${strings.minutesShortSuffix}"
+        hours == 0L -> "$minutes ${strings.minutesShortSuffix}"
+        restMinutes == 0L -> "$hours ${strings.hoursShortSuffix}"
+        else -> "$hours ${strings.hoursShortSuffix} $restMinutes ${strings.minutesShortSuffix}"
     }
 }

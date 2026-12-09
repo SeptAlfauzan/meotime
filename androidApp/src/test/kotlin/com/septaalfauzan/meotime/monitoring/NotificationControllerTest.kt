@@ -69,7 +69,7 @@ class NotificationControllerTest {
 
         val (title, text) = notifier.updates.last()
         assertEquals("Foo", title)
-        assertEquals("Foo \u00B7 12m / 30m", text)
+        assertEquals("Foo \u00B7 12 m / 30 m", text)
     }
 
     @Test
@@ -81,7 +81,7 @@ class NotificationControllerTest {
         controller.onLimitCrossed()
         controller.onLimitCrossed()
 
-        assertTrue(notifier.updates.last().second.endsWith("/ 30m"))
+        assertTrue(notifier.updates.last().second.endsWith("/ 30 m"))
         assertTrue(notifier.updates.last().second.contains("0s"), "no time passed: ${notifier.updates.last()}")
     }
 
@@ -108,7 +108,7 @@ class NotificationControllerTest {
         runCurrent()
 
         assertEquals(afterOpen + 1, notifier.updates.size, "one rollover refresh per minute")
-        assertTrue(notifier.updates.last().second.contains("1m / 30m"), "a minute has passed: ${notifier.updates.last()}")
+        assertTrue(notifier.updates.last().second.contains("1 m / 30 m"), "a minute has passed: ${notifier.updates.last()}")
     }
 
     @Test
@@ -135,7 +135,7 @@ class NotificationControllerTest {
         controller.onLimitCrossed()
 
         assertEquals(before + 1, notifier.updates.size)
-        assertTrue(notifier.updates.last().second.contains("/ 30m"))
+        assertTrue(notifier.updates.last().second.contains("/ 30 m"))
     }
 
     @Test

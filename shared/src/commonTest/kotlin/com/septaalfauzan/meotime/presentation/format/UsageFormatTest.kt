@@ -67,14 +67,14 @@ class UsageFormatTest {
     fun shortDurationStaysCompactForANotification() {
         assertEquals("0s", formatShortDuration(0L))
         assertEquals("45s", formatShortDuration(45L))
-        assertEquals("1m", formatShortDuration(60L))
-        assertEquals("12m", formatShortDuration(12 * 60L))
-        assertEquals("59m", formatShortDuration(59 * 60L + 59L))
-        assertEquals("1h", formatShortDuration(60 * 60L))
-        assertEquals("1h 5m", formatShortDuration(65 * 60L))
+        assertEquals("1 m", formatShortDuration(60L))
+        assertEquals("12 m", formatShortDuration(12 * 60L))
+        assertEquals("59 m", formatShortDuration(59 * 60L + 59L))
+        assertEquals("1 h", formatShortDuration(60 * 60L))
+        assertEquals("1 h 5 m", formatShortDuration(65 * 60L))
         assertEquals("0s", formatShortDuration(-5L), "a negative reading floors at zero")
         // No 24h clamp, unlike formatUsage: a day can overrun its limit by more than a day, and
-        // "25h" is the honest reading. The clamp formatUsage applies is for limits, not readings.
-        assertEquals("25h 1m", formatShortDuration(25 * 60 * 60L + 60L))
+        // "25 h" is the honest reading. The clamp formatUsage applies is for limits, not readings.
+        assertEquals("25 h 1 m", formatShortDuration(25 * 60 * 60L + 60L))
     }
 }
