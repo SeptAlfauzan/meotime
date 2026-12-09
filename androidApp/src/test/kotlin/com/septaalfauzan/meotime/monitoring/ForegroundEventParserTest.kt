@@ -13,6 +13,9 @@ private fun resumed(pkg: String) =
 private fun paused(pkg: String) =
     RawUsageEvent(UsageEvents.Event.ACTIVITY_PAUSED, pkg)
 
+private fun stopped(pkg: String) =
+    RawUsageEvent(UsageEvents.Event.ACTIVITY_STOPPED, pkg)
+
 private fun legacyForeground(pkg: String) =
     RawUsageEvent(UsageEvents.Event.MOVE_TO_FOREGROUND, pkg)
 
@@ -122,5 +125,63 @@ class ForegroundEventParserTest {
         // window of exactly that shape would read as "nothing happened" and leave the session
         // accruing to a foreground app the user has already left.
         assertTrue(hasForegroundSignal(listOf(paused("com.a"))))
+    }
+
+    @Test
+    fun hostPausedWindowReopensLastNonHost() {
+        val events = listOf(paused("com.launcher"))
+
+        assertEquals("com.a", recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun stoppedCandidateSuppressesReopen() {
+        val events = listOf(stopped("com.a"), paused("com.launcher"))
+
+        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun appPausedWindowDoesNotReopenPrevious() {
+        // Home split window: candidate itself paused, foreground is candidate (non-host)
+        val events = listOf(paused("com.a"))
+
+        assertNull(recentsReturnPackage(events, "com.a", "com.b", "com.launcher"))
+    }
+
+    @Test
+    fun nonHostForegroundNeverTriggers() {
+        val events = listOf(paused("com.b"))
+
+        assertNull(recentsReturnPackage(events, "com.b", "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun resumedFinalWindowNeverTriggers() {
+        val events = listOf(paused("com.launcher"), resumed("com.b"))
+
+        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun otherPackagePauseWhileHostForegroundNeverTriggers() {
+        val events = listOf(paused("com.c"))
+
+        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun hostIdentificationCoversHomeAndSystemUi() {
+        assertTrue(isRecentsHostPackage("com.launcher", "com.launcher"))
+        assertTrue(isRecentsHostPackage("com.android.systemui", "com.launcher"))
+        assertTrue(isRecentsHostPackage("com.android.systemui", null))
+        assertFalse(isRecentsHostPackage("com.a", "com.launcher"))
+        assertFalse(isRecentsHostPackage(null, "com.launcher"))
+    }
+
+    @Test
+    fun stoppedLookupFindsPackage() {
+        assertTrue(hasStoppedPackage(listOf(stopped("com.a")), "com.a"))
+        assertFalse(hasStoppedPackage(listOf(paused("com.a")), "com.a"))
     }
 }
