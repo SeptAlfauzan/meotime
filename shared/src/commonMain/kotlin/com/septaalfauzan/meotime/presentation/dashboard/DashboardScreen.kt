@@ -102,6 +102,15 @@ fun DashboardScreen(
     Column(
         modifier = Modifier.fillMaxSize(),
     ) {
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.size(MeotimeTokens.controls.minTouchTarget).align(Alignment.End),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = strings.settingsTitle,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -120,25 +129,7 @@ fun DashboardScreen(
                     if (anchor != null) showPicker = true
                 },
             )
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(MeotimeTokens.controls.minTouchTarget),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = strings.settingsTitle,
-                )
-            }
         }
-        Spacer(Modifier.height(spacing.md))
-
-        ScreenTimeStatsCard(
-            stats = state.stats,
-            loading = state.statsLoading,
-            error = state.statsError,
-            today = anchor,
-            onRetry = viewModel::refreshStats,
-        )
         Spacer(Modifier.height(spacing.md))
 
         when {
@@ -146,6 +137,18 @@ fun DashboardScreen(
             state.error -> DashboardError(onRetry = viewModel::refresh)
             state.apps.isEmpty() -> DashboardEmpty(onAddApp = onAddApp)
             else -> MonitoredAppList(
+                statWidget = {
+                    Column {
+                        ScreenTimeStatsCard(
+                            stats = state.stats,
+                            loading = state.statsLoading,
+                            error = state.statsError,
+                            today = anchor,
+                            onRetry = viewModel::refreshStats,
+                        )
+                        Spacer(Modifier.height(spacing.md))
+                    }
+                },
                 apps = state.apps,
                 icons = state.appIcons,
                 statsFilter = state.statsFilter,
@@ -232,12 +235,16 @@ private fun MonitoredAppList(
     appUsage: Map<String, AppUsageSummary>,
     today: LocalDate,
     onOpenApp: (String) -> Unit,
+    statWidget: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(MeotimeTokens.spacing.sm),
     ) {
+        if(statWidget != null) item {
+            statWidget()
+        }
         items(apps, key = { it.packageName }) { app ->
             MonitoredAppRow(
                 app = app,
