@@ -63,12 +63,16 @@ fun UsageTrackerOverlayScreen(
         frame.percent,
         frame.expanded,
     )
+    val expandedHeight = 110.dp
+    val compactHeight = 48.dp
+    val expandedWidth = 358.dp
+    val compactWidth = 250.dp
 
     Box(
         modifier = modifier
             .size(
-                width = if (frame.expanded) 358.dp else 250.dp,
-                height = if (frame.expanded) 110.dp else 40.dp,
+                width = if (frame.expanded) expandedWidth else compactWidth,
+                height = if (frame.expanded) expandedHeight else compactHeight,
             )
             .clip(RoundedCornerShape(if (frame.expanded) 36.dp else 20.dp))
             .clickable(onClick = onTap)
@@ -78,8 +82,8 @@ fun UsageTrackerOverlayScreen(
         Box(
             modifier = Modifier
                 .size(
-                    width = if (frame.expanded) 358.dp else 250.dp,
-                    height = if (frame.expanded) 110.dp else 40.dp,
+                    width = if (frame.expanded) expandedWidth else compactWidth,
+                    height = if (frame.expanded) expandedHeight else compactHeight,
                 )
                 .clip(RoundedCornerShape(if (frame.expanded) 36.dp else 20.dp))
                 .background(TrackerOverlayPalette.Pill),
