@@ -28,6 +28,9 @@ interface MonitoredAppDao {
     @Query("UPDATE monitored_apps SET enabled = :enabled, updatedAt = :updatedAt WHERE packageName = :packageName")
     suspend fun setEnabled(packageName: String, enabled: Boolean, updatedAt: Long)
 
+    @Query("UPDATE monitored_apps SET overlayEnabled = :enabled, updatedAt = :updatedAt WHERE packageName = :packageName")
+    suspend fun setOverlayEnabled(packageName: String, enabled: Boolean, updatedAt: Long)
+
     @Query("UPDATE monitored_apps SET dailyLimitMinutes = :limit, usesWeeklyLimits = 0, mondayLimitMinutes = :limit, tuesdayLimitMinutes = :limit, wednesdayLimitMinutes = :limit, thursdayLimitMinutes = :limit, fridayLimitMinutes = :limit, saturdayLimitMinutes = :limit, sundayLimitMinutes = :limit, updatedAt = :updatedAt WHERE packageName = :packageName")
     suspend fun updateLimit(packageName: String, limit: Int, updatedAt: Long)
 

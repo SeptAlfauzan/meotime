@@ -130,6 +130,10 @@ class ScreenTimeRepositoryImpl(
         monitoredAppDao.setEnabled(packageName, enabled, Clock.System.now().toEpochMilliseconds())
     }
 
+    override suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) {
+        monitoredAppDao.setOverlayEnabled(packageName, enabled, Clock.System.now().toEpochMilliseconds())
+    }
+
     override suspend fun removeMonitoredApp(packageName: String) {
         monitoredAppDao.deleteByPackage(packageName)
     }
@@ -220,5 +224,6 @@ class ScreenTimeRepositoryImpl(
                 saturday = saturdayLimitMinutes,
                 sunday = sundayLimitMinutes,
             ),
+            overlayEnabled = overlayEnabled,
         )
 }

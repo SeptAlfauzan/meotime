@@ -26,4 +26,6 @@ data class MonitoredApp(
      * schedule type, so the default is the all-`null` schedule.
      */
     val weeklyLimits: WeeklyLimits = WeeklyLimits(),
+    /** Whether the floating usage-tracker pill is shown for this app. */
+    val overlayEnabled: Boolean = true,
 )

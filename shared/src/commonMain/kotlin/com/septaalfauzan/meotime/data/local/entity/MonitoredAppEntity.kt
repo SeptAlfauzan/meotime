@@ -24,6 +24,7 @@ data class MonitoredAppEntity(
     val saturdayLimitMinutes: Int? = null,
     val sundayLimitMinutes: Int? = null,
     val enabled: Boolean = true,
+    val overlayEnabled: Boolean = true,
     val createdAt: Long,
     val updatedAt: Long,
 )
