@@ -382,7 +382,7 @@ class OverlayManager(
             rects = cutout.boundingRects.map { CutoutRectPx(it.top, it.bottom) },
             safeInsetTopPx = cutout.safeInsetTop,
             fallbackYPx = fallbackAnchorYpx(),
-            topOffsetPx = dpToPx(8f),
+            topOffsetPx = dpToPx(12f),
             maxAnchorCenterYPx = dpToPx(48f),
         )
     }
