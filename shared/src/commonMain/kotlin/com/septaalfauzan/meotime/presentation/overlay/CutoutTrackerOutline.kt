@@ -4,11 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -39,6 +43,7 @@ private object CutoutOutlinePalette {
 
 private val OutlinePadding = 6.dp
 private val OutlineStroke = 3.dp
+private val TopLineHeight = 3.dp
 
 /**
  * Outline-only experiment tracker. Cutout mode traces the cutout bounds with
@@ -123,6 +128,28 @@ fun CutoutTrackerOutline(
                 }
             }
         }
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(TopLineHeight)
+                .clickable(onClick = onTap)
+                .semantics {
+                    contentDescription = strings.percentOfDailyLimitUsed(frame.percent)
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(CutoutOutlinePalette.Track, size = size)
+                val fraction = cutoutProgressFraction(frame.percent)
+                if (fraction > 0f) {
+                    drawRect(
+                        color = fillColor,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width * fraction, size.height),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -191,6 +218,44 @@ private fun CutoutTrackerNotchPreview() {
         CutoutTrackerOutline(
             frame = previewCutoutFrame(percent = 95, nearLimit = true),
             cutoutSize = CutoutOutlineSize(160.dp, 32.dp),
+            onTap = {},
+        )
+    }
+}
+
+@Composable
+@Preview(
+    name = "No cutout · top line 70%",
+    group = "Cutout tracker outline",
+    widthDp = 360,
+    heightDp = 24,
+    showBackground = true,
+    backgroundColor = 0xFFF2F2F7L,
+)
+private fun CutoutTrackerNoLinePreview() {
+    MonochromeTheme {
+        CutoutTrackerOutline(
+            frame = previewCutoutFrame(),
+            cutoutSize = null,
+            onTap = {},
+        )
+    }
+}
+
+@Composable
+@Preview(
+    name = "No cutout · top line near limit 95%",
+    group = "Cutout tracker outline",
+    widthDp = 360,
+    heightDp = 24,
+    showBackground = true,
+    backgroundColor = 0xFFF2F2F7L,
+)
+private fun CutoutTrackerNoLineNearLimitPreview() {
+    MonochromeTheme {
+        CutoutTrackerOutline(
+            frame = previewCutoutFrame(percent = 95, nearLimit = true),
+            cutoutSize = null,
             onTap = {},
         )
     }
