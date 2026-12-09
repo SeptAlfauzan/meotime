@@ -122,6 +122,8 @@ data class AppStrings(
     val notChanged: String,
     val couldntPauseBody: (String) -> String,
     val couldntResumeBody: (String) -> String,
+    val couldntTurnOnOverlayBody: (String) -> String,
+    val couldntTurnOffOverlayBody: (String) -> String,
 
     // Limit / time picker
     val setTimeLimit: String,
@@ -346,6 +348,8 @@ internal val englishStrings = AppStrings(
     notChanged = "Not changed",
     couldntPauseBody = { appName -> "Meotime couldn't pause $appName. Nothing was changed — try again." },
     couldntResumeBody = { appName -> "Meotime couldn't resume $appName. Nothing was changed — try again." },
+    couldntTurnOnOverlayBody = { appName -> "Meotime couldn't turn on the usage overlay for $appName. Nothing was changed — try again." },
+    couldntTurnOffOverlayBody = { appName -> "Meotime couldn't turn off the usage overlay for $appName. Nothing was changed — try again." },
 
     setTimeLimit = "Set time limit",
     quickSet = "Quick set",
@@ -569,6 +573,8 @@ internal val indonesianStrings = AppStrings(
     notChanged = "Tidak berubah",
     couldntPauseBody = { appName -> "Meotime tidak bisa menjeda $appName. Tidak ada yang berubah — coba lagi." },
     couldntResumeBody = { appName -> "Meotime tidak bisa melanjutkan $appName. Tidak ada yang berubah — coba lagi." },
+    couldntTurnOnOverlayBody = { appName -> "Meotime tidak bisa menyalakan overlay penggunaan untuk $appName. Tidak ada yang berubah — coba lagi." },
+    couldntTurnOffOverlayBody = { appName -> "Meotime tidak bisa mematikan overlay penggunaan untuk $appName. Tidak ada yang berubah — coba lagi." },
 
     setTimeLimit = "Atur batas waktu",
     quickSet = "Atur cepat",

@@ -138,11 +138,11 @@ data class AppSettingsUiState(
      * to change, and a write already in flight is not a second write.
      */
     val canToggleMonitoring: Boolean
-        get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled
+        get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled && !updatingOverlay
 
     /** Same guard as monitoring, with its own in-flight flag so the two writes cannot collide. */
     val canToggleOverlay: Boolean
-        get() = canToggleMonitoring && !updatingOverlay
+        get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled && !updatingOverlay
 
     val canRequestRemove: Boolean
         get() = canToggleMonitoring && !removeRequested

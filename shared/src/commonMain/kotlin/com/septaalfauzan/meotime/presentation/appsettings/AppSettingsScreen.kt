@@ -135,6 +135,7 @@ fun AppSettingsScreen(
                 onBack = onBack,
                 onChangeLimit = { onChangeLimit(app.packageName) },
                 onSetMonitoringEnabled = viewModel::setMonitoringEnabled,
+                onSetOverlayEnabled = viewModel::setOverlayEnabled,
                 onRequestRemove = viewModel::requestRemove,
                 onCancelRemove = viewModel::cancelRemove,
                 onConfirmRemove = { viewModel.remove(onRemoved) },
@@ -155,6 +156,7 @@ private fun AppSettingsContent(
     onBack: () -> Unit,
     onChangeLimit: () -> Unit,
     onSetMonitoringEnabled: (Boolean) -> Unit,
+    onSetOverlayEnabled: (Boolean) -> Unit,
     onRequestRemove: () -> Unit,
     onCancelRemove: () -> Unit,
     onConfirmRemove: () -> Unit,
@@ -273,6 +275,48 @@ private fun AppSettingsContent(
                     strings.couldntPauseBody(state.displayName)
                 } else {
                     strings.couldntResumeBody(state.displayName)
+                },
+            )
+            Spacer(Modifier.height(spacing.sm))
+        }
+        Spacer(Modifier.height(spacing.md))
+
+        // The usage-tracker pill is per app: turning it off hides only this app's pill. It does not
+        // affect the limit-blocking overlay, which is enforcement and stays in place when the limit
+        // is reached.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = MeotimeTokens.controls.minRowHeight),
+            shape = MaterialTheme.shapes.medium,
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(strings.usageOverlayTitle, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        strings.usageOverlayDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = app.overlayEnabled,
+                    enabled = state.canToggleOverlay,
+                    onCheckedChange = onSetOverlayEnabled,
+                )
+            }
+        }
+        if (state.overlayUpdateFailed) {
+            AppSettingsNotice(
+                label = strings.notChanged,
+                message = if (state.requestedOverlayEnabled == false) {
+                    strings.couldntTurnOffOverlayBody(state.displayName)
+                } else {
+                    strings.couldntTurnOnOverlayBody(state.displayName)
                 },
             )
             Spacer(Modifier.height(spacing.sm))
