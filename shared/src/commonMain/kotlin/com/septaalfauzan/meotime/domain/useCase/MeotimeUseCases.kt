@@ -22,13 +22,6 @@ class MeotimeUseCases(
     fun observeOnboardingComplete(): Flow<Boolean> =
         repository.observeSyncValue("onboardingComplete").map { it == "true" }
 
-    fun observeUsageOverlayEnabled(): Flow<Boolean> =
-        repository.observeSyncValue("usageOverlayEnabled").map { it != "false" }
-
-    suspend fun setUsageOverlayEnabled(enabled: Boolean) {
-        repository.putSyncValue("usageOverlayEnabled", enabled.toString())
-    }
-
     fun observeAppLanguage(): Flow<String> =
         repository.observeSyncValue("appLanguage").map { it ?: "en" }
 
@@ -56,6 +49,9 @@ class MeotimeUseCases(
 
     suspend fun setMonitoringEnabled(packageName: String, enabled: Boolean) =
         repository.setMonitoringEnabled(packageName, enabled)
+
+    suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) =
+        repository.setAppOverlayEnabled(packageName, enabled)
 
     suspend fun removeMonitoredApp(packageName: String) =
         repository.removeMonitoredApp(packageName)

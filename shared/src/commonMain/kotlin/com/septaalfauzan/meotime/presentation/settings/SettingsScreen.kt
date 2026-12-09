@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,7 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,18 +36,17 @@ import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
 
 /**
- * The global settings: the usage-overlay switch and the in-app language.
+ * The global settings: the in-app language.
  *
- * The two controls write the preferences and then read them back through
- * [SettingsViewModel.state], so the row a user is looking at is the value the app is actually
- * using. The language rows are one `selectableGroup` and carry `Role.RadioButton` on the whole
- * row — not just the dot — so a screen reader announces a single choice and a switch-control user
- * gets a full 48dp target. The overlay row does the same with `toggleable`/`Role.Switch`.
+ * The control writes the preference and then reads it back through [SettingsViewModel.state], so
+ * the row a user is looking at is the value the app is actually using. The language rows are one
+ * `selectableGroup` and carry `Role.RadioButton` on the whole row — not just the dot — so a screen
+ * reader announces a single choice and a switch-control user gets a full 48dp target.
  *
- * The footer sits at the bottom of a tall window and the two sections scroll between the fixed
- * header and footer, so a short window or a large font scale cannot clip either of them. Colours,
- * type, shapes and spacing come from the theme; the only literals are the back icon's glyph and
- * the title weight that matches the design.
+ * The footer sits at the bottom of a tall window and the section scrolls between the fixed header
+ * and footer, so a short window or a large font scale cannot clip either of them. Colours, type,
+ * shapes and spacing come from the theme; the only literals are the back icon's glyph and the title
+ * weight that matches the design.
  */
 @Composable
 fun SettingsScreen(
@@ -86,15 +83,6 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
-            SettingsSection(label = strings.usageOverlaySection) {
-                OverlayRow(
-                    title = strings.usageOverlayTitle,
-                    description = strings.usageOverlayDescription,
-                    enabled = state.overlayEnabled,
-                    onToggle = viewModel::setOverlayEnabled,
-                )
-            }
-            Spacer(Modifier.height(spacing.lg))
             SettingsSection(label = strings.languageSection) {
                 Column(Modifier.selectableGroup()) {
                     LanguageRow(
@@ -147,40 +135,6 @@ private fun SettingsSection(
         ) {
             content()
         }
-    }
-}
-
-/**
- * The overlay switch. The row is the control, and the switch is its state display: tapping
- * anywhere on the row toggles, and the label plus description is the accessible name.
- */
-@Composable
-private fun OverlayRow(
-    title: String,
-    description: String,
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-) {
-    val spacing = MeotimeTokens.spacing
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = MeotimeTokens.controls.minRowHeight)
-            .toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(spacing.xxs))
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.width(spacing.md))
-        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 

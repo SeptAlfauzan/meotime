@@ -20,14 +20,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /**
  * The settings read and write the same sync keys as the rest of the app, so the fake has to be
  * reactive: [FakeRepository] hands every collector a snapshot, which would make "the view model
  * keeps observing" untestable. This wrapper keeps the delegate's behaviour everywhere else and
- * backs the two settings keys with one hot flow.
+ * backs the language key with one hot flow.
  */
 private class ReactiveSyncRepository : ScreenTimeRepository by FakeRepository() {
     val values = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -60,33 +58,29 @@ class SettingsViewModelTest {
     private fun newViewModel(): SettingsViewModel = SettingsViewModel(useCases)
 
     @Test
-    fun defaultsToOverlayOnAndEnglish() {
+    fun defaultsToEnglish() {
         val viewModel = newViewModel()
 
-        assertEquals(SettingsUiState(overlayEnabled = true, language = AppLanguage.EN), viewModel.state.value)
+        assertEquals(SettingsUiState(language = AppLanguage.EN), viewModel.state.value)
     }
 
     @Test
-    fun reflectsStoredValues() {
-        repository.values.value = mapOf(
-            "usageOverlayEnabled" to "false",
-            "appLanguage" to "id",
-        )
+    fun reflectsStoredLanguage() {
+        repository.values.value = mapOf("appLanguage" to "id")
 
         val viewModel = newViewModel()
 
-        assertFalse(viewModel.state.value.overlayEnabled)
         assertEquals(AppLanguage.ID, viewModel.state.value.language)
     }
 
     @Test
-    fun keepsObservingStoredValues() = runTest {
+    fun keepsObservingStoredLanguage() = runTest {
         val viewModel = newViewModel()
 
-        repository.values.value = mapOf("usageOverlayEnabled" to "false")
+        repository.values.value = mapOf("appLanguage" to "id")
         advanceUntilIdle()
 
-        assertFalse(viewModel.state.value.overlayEnabled)
+        assertEquals(AppLanguage.ID, viewModel.state.value.language)
     }
 
     @Test
@@ -96,17 +90,6 @@ class SettingsViewModelTest {
         val viewModel = newViewModel()
 
         assertEquals(AppLanguage.EN, viewModel.state.value.language)
-    }
-
-    @Test
-    fun setOverlayEnabledPersistsTheValue() = runTest {
-        val viewModel = newViewModel()
-
-        viewModel.setOverlayEnabled(false)
-        advanceUntilIdle()
-
-        assertEquals("false", repository.values.value["usageOverlayEnabled"])
-        assertFalse(viewModel.state.value.overlayEnabled)
     }
 
     @Test
@@ -120,32 +103,18 @@ class SettingsViewModelTest {
         assertEquals(AppLanguage.ID, viewModel.state.value.language)
     }
 
-    @Test
-    fun enablingTheOverlayPersistsTrue() = runTest {
-        repository.values.value = mapOf("usageOverlayEnabled" to "false")
-        val viewModel = newViewModel()
-
-        viewModel.setOverlayEnabled(true)
-        advanceUntilIdle()
-
-        assertEquals("true", repository.values.value["usageOverlayEnabled"])
-        assertTrue(viewModel.state.value.overlayEnabled)
-    }
-
     /**
-     * A failed write must leave the controls where they were instead of crashing the scope or
-     * showing a preference the app is not using. The observed value is the only source of truth.
+     * A failed write must leave the control where it was instead of crashing the scope or showing a
+     * preference the app is not using. The observed value is the only source of truth.
      */
     @Test
-    fun failedWritesLeaveTheStateUnchanged() = runTest {
+    fun failedWriteLeavesTheStateUnchanged() = runTest {
         val viewModel = newViewModel()
         repository.failWrites = true
 
-        viewModel.setOverlayEnabled(false)
         viewModel.setLanguage(AppLanguage.ID)
         advanceUntilIdle()
 
-        assertTrue(viewModel.state.value.overlayEnabled)
         assertEquals(AppLanguage.EN, viewModel.state.value.language)
     }
 }

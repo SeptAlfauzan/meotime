@@ -63,6 +63,10 @@ data class AppSettingsUiState(
      * any read that answers, because a read is the truth the notice is making a claim about.
      */
     val requestedEnabled: Boolean? = null,
+    val updatingOverlay: Boolean = false,
+    val overlayUpdateFailed: Boolean = false,
+    /** The overlay state the last toggle asked for, named in the failure notice. */
+    val requestedOverlayEnabled: Boolean? = null,
     val removeRequested: Boolean = false,
     val removing: Boolean = false,
     val removeFailed: Boolean = false,
@@ -135,6 +139,10 @@ data class AppSettingsUiState(
      */
     val canToggleMonitoring: Boolean
         get() = app != null && !loading && !error && !notMonitored && !missingArgument && !updatingEnabled
+
+    /** Same guard as monitoring, with its own in-flight flag so the two writes cannot collide. */
+    val canToggleOverlay: Boolean
+        get() = canToggleMonitoring && !updatingOverlay
 
     val canRequestRemove: Boolean
         get() = canToggleMonitoring && !removeRequested
@@ -327,6 +335,54 @@ class AppSettingsViewModel(
         }
     }
 
+    /**
+     * Turns the usage-tracker pill on or off for this app.
+     *
+     * Same contract as [setMonitoringEnabled]: the requested value is not applied optimistically,
+     * the row is read back, and the switch only moves when the read agrees — a write that threw or
+     * silently did nothing leaves the row and the failure visible for a retry.
+     */
+    fun setOverlayEnabled(enabled: Boolean) {
+        val snapshot = _state.value
+        val packageName = snapshot.app?.packageName ?: requestedPackageName?.takeIf { it.isNotBlank() }
+        if (!snapshot.canToggleOverlay || packageName == null) return
+        _state.update {
+            it.copy(updatingOverlay = true, overlayUpdateFailed = false, requestedOverlayEnabled = enabled)
+        }
+        viewModelScope.launch {
+            val (outcome, row) = write {
+                useCases.setAppOverlayEnabled(packageName, enabled)
+                useCases.getMonitoredApp(packageName)
+            }
+            when (outcome) {
+                WriteOutcome.THREW ->
+                    _state.update { it.copy(updatingOverlay = false, overlayUpdateFailed = true) }
+
+                WriteOutcome.GONE ->
+                    _state.value = AppSettingsUiState(loading = false, notMonitored = true)
+
+                WriteOutcome.READ -> {
+                    val current = _state.value
+                    val verified = row
+                    when {
+                        current.app == null -> Unit
+                        verified == null || verified.overlayEnabled != enabled ->
+                            _state.update { it.copy(updatingOverlay = false, overlayUpdateFailed = true) }
+
+                        else -> _state.update {
+                            it.copy(
+                                app = verified.copy(installed = current.app.installed),
+                                updatingOverlay = false,
+                                overlayUpdateFailed = false,
+                                requestedOverlayEnabled = null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Opens the confirmation for the destructive action. No write happens here. */
     fun requestRemove() {
         if (!_state.value.canRequestRemove) return
@@ -438,6 +494,8 @@ class AppSettingsViewModel(
                         // a stale one is dropped rather than left to describe a row that has moved.
                         updateFailed = false,
                         requestedEnabled = null,
+                        overlayUpdateFailed = false,
+                        requestedOverlayEnabled = null,
                         removeFailed = false,
                     )
                 }

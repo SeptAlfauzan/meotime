@@ -98,9 +98,8 @@ class AppContainer(private val context: Context) {
     internal var notificationPermissionHost: NotificationPermissionHost? = null
 
     /**
-     * Combined tracker gate: service teardown plus the user's usage-overlay setting. Teardown sets
-     * the stop flag before the controller hide is posted; turning the setting off hides a pill
-     * already on screen. The limit blocker does not pass through this gate — it is enforcement.
+     * Service-teardown gate for the tracker. Teardown sets the stop flag before the controller hide
+     * is posted. The limit blocker does not pass through this gate — it is enforcement.
      */
     private val trackerGate = UsageTrackerGate { usageTrackerController.onSessionClosed() }
 
@@ -149,7 +148,7 @@ class AppContainer(private val context: Context) {
             // already queued by a core IO callback. Queue order then decides every render post.
             eventDispatcher = Dispatchers.Main,
             // Re-read on main when the open actually runs: an IO-side check can be stale after
-            // teardown or after the user turns the usage-overlay setting off.
+            // teardown.
             isEnabled = { trackerGate.isEnabled() },
         )
         overlayManager.onTrackerTap = { usageTrackerController.onPillTapped() }
@@ -167,13 +166,6 @@ class AppContainer(private val context: Context) {
             appLanguageFlow.collect { code ->
                 currentStrings = stringsFor(AppLanguage.fromCode(code))
                 notificationController.onStringsChanged()
-            }
-        }
-        // Apply the user's usage-overlay setting for the life of the process: the gate suppresses
-        // the pill and hides one already shown. The limit blocker is untouched.
-        scope.launch {
-            useCases.observeUsageOverlayEnabled().collect { enabled ->
-                trackerGate.setOverlayEnabled(enabled)
             }
         }
     }
