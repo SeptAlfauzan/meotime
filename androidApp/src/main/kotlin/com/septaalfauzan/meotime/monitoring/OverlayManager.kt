@@ -94,11 +94,15 @@ class OverlayManager(
     /** Last applied anchor Y (physical px); null while hidden, also the log-dedup state. */
     private var appliedAnchorYpx: Int? = null
 
-    /** Today's visual top expressed physical-from-top: status frame + fixed 10dp. */
-    private val fallbackAnchorYpx: Int by lazy {
+    /**
+     * Today's visual top expressed physical-from-top: status frame + fixed 10dp.
+     * Computed fresh each call: the dimen is orientation-qualified and density can change,
+     * so a cached value could go stale across rotation/display-size changes.
+     */
+    private fun fallbackAnchorYpx(): Int {
         val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
         val statusPx = if (id > 0) context.resources.getDimensionPixelSize(id) else 0
-        statusPx + dpToPx(10f)
+        return statusPx + dpToPx(10f)
     }
     /** The package whose icon is current; null while the tracker is hidden. */
     private var iconPackageName: String? = null
@@ -213,17 +217,23 @@ class OverlayManager(
             val params = trackerParams
             val anchorY = currentTrackerAnchorYpx()
             if (view != null && params != null) {
+                val previousWidth = params.width
+                val previousHeight = params.height
+                val previousY = params.y
                 params.width = dpToPx(if (frame.expanded) 358f else 250f)
                 params.height = dpToPx(if (frame.expanded) 110f else 40f)
                 params.y = anchorY
                 try {
                     windowManager.updateViewLayout(view, params)
+                    if (appliedAnchorYpx != anchorY) {
+                        appliedAnchorYpx = anchorY
+                        Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
+                    }
                 } catch (e: Exception) {
+                    params.width = previousWidth
+                    params.height = previousHeight
+                    params.y = previousY
                     Log.w(TAG, "Tracker resize failed for ${frame.packageName}", e)
-                }
-                if (appliedAnchorYpx != anchorY) {
-                    appliedAnchorYpx = anchorY
-                    Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
                 }
             }
         } else {
@@ -231,14 +241,16 @@ class OverlayManager(
             val params = trackerParams
             val anchorY = currentTrackerAnchorYpx()
             if (view != null && params != null && params.y != anchorY) {
+                val previousY = params.y
                 params.y = anchorY
                 try {
                     windowManager.updateViewLayout(view, params)
+                    appliedAnchorYpx = anchorY
+                    Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
                 } catch (e: Exception) {
+                    params.y = previousY
                     Log.w(TAG, "Tracker anchor update failed for ${frame.packageName}", e)
                 }
-                appliedAnchorYpx = anchorY
-                Log.i(TAG, "Tracker anchor y=$anchorY for ${frame.packageName}")
             }
         }
         if (iconPackageName != frame.packageName) {
@@ -363,13 +375,13 @@ class OverlayManager(
     /** Physical-from-top pill Y. Portrait top-edge cutout anchors on camera; else fallback. */
     private fun currentTrackerAnchorYpx(): Int {
         if (context.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
-            return fallbackAnchorYpx
+            return fallbackAnchorYpx()
         }
-        val cutout = currentDisplayCutout() ?: return fallbackAnchorYpx
+        val cutout = currentDisplayCutout() ?: return fallbackAnchorYpx()
         return trackerAnchorYpx(
             rects = cutout.boundingRects.map { CutoutRectPx(it.top, it.bottom) },
             safeInsetTopPx = cutout.safeInsetTop,
-            fallbackYPx = fallbackAnchorYpx,
+            fallbackYPx = fallbackAnchorYpx(),
             topOffsetPx = dpToPx(8f),
             maxAnchorCenterYPx = dpToPx(48f),
         )
