@@ -35,8 +35,8 @@ android {
         applicationId = "com.septaalfauzan.meotime"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 7
-        versionName = "1.1.0"
+        versionCode = 8
+        versionName = "1.1.1"
     }
     flavorDimensions += "edition"
     productFlavors {
