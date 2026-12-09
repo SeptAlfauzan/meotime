@@ -92,26 +92,25 @@ internal fun hasStoppedPackage(events: List<RawUsageEvent>, packageName: String)
  *
  * Returning via Overview emits no `ACTIVITY_RESUMED` for the returned app on AOSP-class devices
  * (quickswitch bring-to-front bypasses UsageStats), so the poll loop reconstructs the return from
- * the host's pause alone: [foregroundPackage] is the host, [lastNonHostPackage] the app that was
- * foreground before it, and the window's last relevant event is that host's pause. A `STOPPED`
- * candidate (task gone, e.g. swiped away) suppresses reopening. A window ending on the candidate's
- * own pause (home split window) never triggers: foreground there is not a host.
+ * the host's pause alone: [lastNonHostPackage] is the app that was foreground before the host,
+ * and the window's last relevant event is a host's pause (any host — press/return hosts may
+ * differ, and merged press+return windows never record the host as foreground). A `STOPPED`
+ * candidate (task gone, e.g. swiped away) suppresses reopening. A window ending on a non-host
+ * pause (home split window) never triggers.
  */
 internal fun recentsReturnPackage(
     events: List<RawUsageEvent>,
-    foregroundPackage: String?,
     lastNonHostPackage: String?,
     homePackageName: String?,
 ): String? {
     val candidate = lastNonHostPackage ?: return null
-    if (!isRecentsHostPackage(foregroundPackage, homePackageName)) return null
-    if (candidate == foregroundPackage) return null
     if (parseForegroundPackage(events) != null) return null
     if (hasStoppedPackage(events, candidate)) return null
     val lastRelevant = events.lastOrNull {
         it.eventType == UsageEvents.Event.ACTIVITY_RESUMED || it.eventType == UsageEvents.Event.ACTIVITY_PAUSED
     } ?: return null
     if (lastRelevant.eventType != UsageEvents.Event.ACTIVITY_PAUSED) return null
-    if (lastRelevant.packageName != foregroundPackage) return null
+    if (!isRecentsHostPackage(lastRelevant.packageName, homePackageName)) return null
+    if (candidate == lastRelevant.packageName) return null
     return candidate
 }

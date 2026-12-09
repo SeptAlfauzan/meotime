@@ -263,28 +263,34 @@ class MonitoringForegroundService : Service() {
                     is PollWindow.Foreground -> {
                         val next = window.packageName
                         val candidate = lastNonHostForeground
-                        // Only retire the candidate while a host is foreground: an in-app
-                        // STOPPED (e.g. a splash activity finishing under a live candidate
-                        // session) must not clear it.
-                        if (candidate != null && isRecentsHostPackage(lastForeground, homePackageName) && hasStoppedPackage(window.events, candidate)) {
+                        // Only retire the candidate while a host is foreground (recorded, or
+                        // resolved by this window): an in-app STOPPED (e.g. a splash activity
+                        // finishing under a live candidate session) must not clear it.
+                        if (candidate != null &&
+                            (isRecentsHostPackage(lastForeground, homePackageName) || isRecentsHostPackage(next, homePackageName)) &&
+                            hasStoppedPackage(window.events, candidate)
+                        ) {
                             lastNonHostForeground = null
                         }
-                        if (next == lastForeground) continue
-                        val reopen = if (next == null) {
-                            recentsReturnPackage(window.events, lastForeground, lastNonHostForeground, homePackageName)
-                        } else null
                         if (next == null) {
+                            // Evaluate reopen before null-dedupe: merged press+return windows and
+                            // post-restart windows (lastForeground already null) never recorded
+                            // the host as foreground.
+                            val reopen = recentsReturnPackage(window.events, lastNonHostForeground, homePackageName)
                             Log.w(
                                 "MeotimeMonitor",
                                 "null-final window: foreground=$lastForeground candidate=$lastNonHostForeground " +
                                     "home=$homePackageName reopen=$reopen events=${window.events}",
                             )
-                        }
-                        if (reopen != null) {
-                            lastForeground = reopen
-                            enqueueForegroundChange(reopen, myGeneration)
-                        } else {
-                            if (next != null && !isRecentsHostPackage(next, homePackageName)) {
+                            if (reopen != null) {
+                                lastForeground = reopen
+                                enqueueForegroundChange(reopen, myGeneration)
+                            } else if (lastForeground != null) {
+                                lastForeground = null
+                                enqueueForegroundChange(null, myGeneration)
+                            }
+                        } else if (next != lastForeground) {
+                            if (!isRecentsHostPackage(next, homePackageName)) {
                                 lastNonHostForeground = next
                             }
                             lastForeground = next

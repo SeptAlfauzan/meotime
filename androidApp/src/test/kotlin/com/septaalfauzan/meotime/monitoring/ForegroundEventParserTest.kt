@@ -131,43 +131,73 @@ class ForegroundEventParserTest {
     fun hostPausedWindowReopensLastNonHost() {
         val events = listOf(paused("com.launcher"))
 
-        assertEquals("com.a", recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+        assertEquals("com.a", recentsReturnPackage(events, "com.a", "com.launcher"))
     }
 
     @Test
     fun stoppedCandidateSuppressesReopen() {
         val events = listOf(stopped("com.a"), paused("com.launcher"))
 
-        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+        assertNull(recentsReturnPackage(events, "com.a", "com.launcher"))
     }
 
     @Test
     fun appPausedWindowDoesNotReopenPrevious() {
-        // Home split window: candidate itself paused, foreground is candidate (non-host)
+        // Home split window: candidate itself paused, pause is not from a host
         val events = listOf(paused("com.a"))
 
-        assertNull(recentsReturnPackage(events, "com.a", "com.b", "com.launcher"))
+        assertNull(recentsReturnPackage(events, "com.b", "com.launcher"))
     }
 
     @Test
-    fun nonHostForegroundNeverTriggers() {
+    fun nonHostPauseNeverTriggers() {
         val events = listOf(paused("com.b"))
 
-        assertNull(recentsReturnPackage(events, "com.b", "com.a", "com.launcher"))
+        assertNull(recentsReturnPackage(events, "com.a", "com.launcher"))
     }
 
     @Test
     fun resumedFinalWindowNeverTriggers() {
         val events = listOf(paused("com.launcher"), resumed("com.b"))
 
-        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+        assertNull(recentsReturnPackage(events, "com.a", "com.launcher"))
     }
 
     @Test
     fun otherPackagePauseWhileHostForegroundNeverTriggers() {
         val events = listOf(paused("com.c"))
 
-        assertNull(recentsReturnPackage(events, "com.launcher", "com.a", "com.launcher"))
+        assertNull(recentsReturnPackage(events, "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun mergedPressAndReturnWindowReopens() {
+        // Fast round-trip inside one poll window: host never became recorded foreground
+        val events = listOf(resumed("com.launcher"), paused("com.launcher"))
+
+        assertEquals("com.a", recentsReturnPackage(events, "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun crossHostPauseReopens() {
+        // Recorded/press host may be SystemUI while return pauses the launcher (or vice versa)
+        val events = listOf(paused("com.android.systemui"))
+
+        assertEquals("com.a", recentsReturnPackage(events, "com.a", "com.launcher"))
+    }
+
+    @Test
+    fun nullCandidateNeverReopens() {
+        val events = listOf(paused("com.launcher"))
+
+        assertNull(recentsReturnPackage(events, null, "com.launcher"))
+    }
+
+    @Test
+    fun hostCandidateEqualToPausingHostNeverReopens() {
+        val events = listOf(paused("com.launcher"))
+
+        assertNull(recentsReturnPackage(events, "com.launcher", "com.launcher"))
     }
 
     @Test
