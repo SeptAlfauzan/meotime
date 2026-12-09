@@ -17,6 +17,7 @@ data class SessionSnapshot(
     val startedAtMillis: Long,
     val storedSeconds: Long,
     val limitSeconds: Long?,
+    val overlayEnabled: Boolean = true,
 ) {
     fun liveSeconds(nowMillis: Long): Long = storedSeconds + (nowMillis - startedAtMillis) / 1000
 }

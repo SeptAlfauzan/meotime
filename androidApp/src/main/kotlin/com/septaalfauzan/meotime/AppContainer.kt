@@ -104,6 +104,9 @@ class AppContainer(private val context: Context) {
     private val trackerGate = UsageTrackerGate { usageTrackerController.onSessionClosed() }
 
     @Volatile
+    private var trackedPackage: String? = null
+
+    @Volatile
     private var currentStrings: AppStrings = stringsFor(AppLanguage.EN)
 
     val coreMutex = Mutex()
@@ -130,10 +133,18 @@ class AppContainer(private val context: Context) {
             notificationController.onLimitCrossed()
         },
         onSessionChanged = { snapshot ->
-            if (snapshot == null) usageTrackerController.onSessionClosed()
+            if (snapshot == null) {
+                trackedPackage = null
+                usageTrackerController.onSessionClosed()
+            }
             notificationController.onSessionChanged(snapshot)
         },
-        onUsageTrackerDecision = { if (trackerGate.isEnabled()) usageTrackerController.onSessionOpened(it) },
+        onUsageTrackerDecision = {
+            if (trackerGate.isEnabled() && it.overlayEnabled) {
+                trackedPackage = it.packageName
+                usageTrackerController.onSessionOpened(it)
+            }
+        },
     )
 
     init {
@@ -168,10 +179,21 @@ class AppContainer(private val context: Context) {
                 notificationController.onStringsChanged()
             }
         }
+        scope.launch {
+            useCases.observeMonitoredApps().collect { apps ->
+                val tracked = trackedPackage ?: return@collect
+                val app = apps.firstOrNull { it.packageName == tracked }
+                if (app != null && !app.overlayEnabled) {
+                    trackedPackage = null
+                    usageTrackerController.onSessionClosed()
+                }
+            }
+        }
     }
 
     /** Teardown gate: drop any tracker decision still in flight, then post the hide. */
     internal fun stopTracking() {
+        trackedPackage = null
         trackerGate.stopTracking()
     }
 
