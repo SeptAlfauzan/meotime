@@ -116,6 +116,19 @@ class OverlayManager(
         val statusPx = if (id > 0) context.resources.getDimensionPixelSize(id) else 0
         return statusPx + dpToPx(10f)
     }
+    /**
+     * Host-level design collector: keeps [trackerDesign] current even while
+     * no tracker is visible, so the first window is created with the right
+     * params (no pill flash + recreate). The view-level collection in
+     * setContent then only matters for live switch while visible; its
+     * dedup check makes steady-state emissions no-ops here.
+     */
+    private val designCollectorJob = scope.launch {
+        trackerDesignFlow.collect { design ->
+            runOnMain { applyTrackerDesignOnMain(design) }
+        }
+    }
+
     /** The package whose icon is current; null while the tracker is hidden. */
     private var iconPackageName: String? = null
     private var iconJob: Job? = null
@@ -404,6 +417,14 @@ class OverlayManager(
         } finally {
             recreatingTrackerView = false
         }
+        if (!removed) {
+            // Old view still attached: abort recreate, keep its identity so
+            // exactly one tracker window exists. Host design state stays at
+            // the new value; the visible window keeps the old design until
+            // the next successful switch/hide.
+            Log.w(TAG, "Tracker window remove failed during design switch for ${frame.packageName}")
+            return
+        }
         trackerView = null
         trackerParams = null
         trackerExpanded = null
@@ -411,9 +432,6 @@ class OverlayManager(
         appliedPlacement = null
         appliedLineMode = false
         trackerCutoutSize = null
-        if (!removed) {
-            Log.w(TAG, "Tracker window remove failed during design switch for ${frame.packageName}")
-        }
         trackerFrame = frame
         trackerIcon = savedIcon
         iconPackageName = frame.packageName
@@ -480,19 +498,17 @@ class OverlayManager(
         params: WindowManager.LayoutParams,
         placement: CutoutOutlinePlacement?,
     ) {
-        val extraPx = dpToPx(9f)
+        val spec = cutoutOutlineWindowSpec(
+            placement = placement,
+            boxExtraPx = dpToPx(9f),
+            lineWidthPx = ViewGroup.LayoutParams.MATCH_PARENT,
+            lineHeightPx = dpToPx(3f),
+        )
         params.gravity = Gravity.TOP or Gravity.START
-        if (placement == null) {
-            params.width = ViewGroup.LayoutParams.MATCH_PARENT
-            params.height = dpToPx(3f)
-            params.x = 0
-            params.y = 0
-        } else {
-            params.width = placement.holeWidthPx + 2 * extraPx
-            params.height = placement.holeHeightPx + 2 * extraPx
-            params.x = placement.xPx
-            params.y = placement.yPx
-        }
+        params.width = spec.widthPx
+        params.height = spec.heightPx
+        params.x = spec.xPx
+        params.y = spec.yPx
     }
 
     private fun trackerLayoutParams(expanded: Boolean): WindowManager.LayoutParams {
@@ -590,11 +606,14 @@ class OverlayManager(
             return null
         }
         val cutout = currentDisplayCutout() ?: return null
+        val metrics = context.resources.displayMetrics
         return cutoutOutlinePlacementPx(
             rects = cutout.boundingRects.map { CutoutRectPx(it.left, it.top, it.right, it.bottom) },
             safeInsetTopPx = cutout.safeInsetTop,
             boxExtraPx = dpToPx(9f),
             maxTopCenterYPx = dpToPx(48f),
+            maxXPx = metrics.widthPixels,
+            maxYPx = metrics.heightPixels,
         )
     }
 

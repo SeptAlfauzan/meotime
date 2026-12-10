@@ -58,6 +58,49 @@ class CutoutAnchorTest {
             safeInsetTopPx = 60, boxExtraPx = 18, maxTopCenterYPx = 96)?.xPx)
     }
 
+    @Test fun outlineClampsAtRightEdge() {
+        // Hole 990..1080 on 1080px screen: box 126 wide centred -> x=972, right edge 1098 > 1080.
+        // Clamp to screenWidth-box = 954 so the box stays fully on screen.
+        assertEquals(
+            CutoutOutlinePlacement(xPx = 954, yPx = 2, holeWidthPx = 90, holeHeightPx = 40),
+            cutoutOutlinePlacementPx(
+                listOf(CutoutRectPx(left = 990, top = 20, right = 1080, bottom = 60)),
+                safeInsetTopPx = 60, boxExtraPx = 18, maxTopCenterYPx = 96,
+                maxXPx = 1080, maxYPx = 2092,
+            ),
+        )
+    }
+
+    @Test fun outlineWideNotchStaysOnScreen() {
+        // Wide notch 300..700 x 0..80, box 436x116, centre (500,40) -> x=282 y clamped 0.
+        val placement = cutoutOutlinePlacementPx(
+            listOf(CutoutRectPx(left = 300, top = 0, right = 700, bottom = 80)),
+            safeInsetTopPx = 80, boxExtraPx = 18, maxTopCenterYPx = 96,
+            maxXPx = 1080, maxYPx = 2092,
+        )
+        assertEquals(282, placement?.xPx)
+        assertEquals(0, placement?.yPx)
+        assertEquals(400, placement?.holeWidthPx)
+        assertEquals(80, placement?.holeHeightPx)
+    }
+
+    @Test fun outlineWindowSpecCentresBoxOnPlacement() {
+        assertEquals(
+            CutoutOutlineWindowSpec(widthPx = 76, heightPx = 76, xPx = 82, yPx = 2, lineMode = false),
+            cutoutOutlineWindowSpec(
+                CutoutOutlinePlacement(xPx = 82, yPx = 2, holeWidthPx = 40, holeHeightPx = 40),
+                boxExtraPx = 18, lineWidthPx = 1080, lineHeightPx = 8,
+            ),
+        )
+    }
+
+    @Test fun outlineWindowSpecLineModeIsFullWidthTop() {
+        assertEquals(
+            CutoutOutlineWindowSpec(widthPx = 1080, heightPx = 8, xPx = 0, yPx = 0, lineMode = true),
+            cutoutOutlineWindowSpec(null, boxExtraPx = 18, lineWidthPx = 1080, lineHeightPx = 8),
+        )
+    }
+
     @Test fun outlineFallsBackWithoutQualifyingHole() {
         assertEquals(null, cutoutOutlinePlacementPx(emptyList(), 0, 18, 96))
         assertEquals(null, cutoutOutlinePlacementPx(

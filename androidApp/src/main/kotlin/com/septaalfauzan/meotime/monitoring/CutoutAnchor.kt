@@ -53,13 +53,16 @@ internal data class CutoutOutlinePlacement(
  * uses the full-width top line) when there is no qualifying hole: no rects, no
  * top safe inset, or the topmost rect centre lies beyond [maxTopCenterYPx]
  * (stale side-hole centre mid-screen). Window box is the hole plus
- * [boxExtraPx] per side; x/y clamp at 0 so corner holes stay on screen.
+ * [boxExtraPx] per side; x/y clamp into `[0, max - box]` so corner/right-edge
+ * holes keep the whole box on screen (max bounds 0 = unbounded, legacy tests).
  */
 internal fun cutoutOutlinePlacementPx(
     rects: List<CutoutRectPx>,
     safeInsetTopPx: Int,
     boxExtraPx: Int,
     maxTopCenterYPx: Int,
+    maxXPx: Int = 0,
+    maxYPx: Int = 0,
 ): CutoutOutlinePlacement? {
     if (safeInsetTopPx <= 0 || rects.isEmpty()) return null
     val candidate = rects.minByOrNull { it.top } ?: return null
@@ -70,10 +73,49 @@ internal fun cutoutOutlinePlacementPx(
     val holeHeightPx = candidate.bottom - candidate.top
     val boxWidthPx = holeWidthPx + 2 * boxExtraPx
     val boxHeightPx = holeHeightPx + 2 * boxExtraPx
+    val rawX = centerX - boxWidthPx / 2
+    val rawY = centerY - boxHeightPx / 2
     return CutoutOutlinePlacement(
-        xPx = maxOf(0, centerX - boxWidthPx / 2),
-        yPx = maxOf(0, centerY - boxHeightPx / 2),
+        xPx = clampToScreen(rawX, boxWidthPx, maxXPx),
+        yPx = clampToScreen(rawY, boxHeightPx, maxYPx),
         holeWidthPx = holeWidthPx,
         holeHeightPx = holeHeightPx,
     )
+}
+
+/** Window size/position the outline tracker applies for a placement. */
+internal data class CutoutOutlineWindowSpec(
+    val widthPx: Int,
+    val heightPx: Int,
+    val xPx: Int,
+    val yPx: Int,
+    val lineMode: Boolean,
+)
+
+/**
+ * Pure window-spec for outline mode: placement box, or full-width top line
+ * ([lineWidthPx] wide, [lineHeightPx] tall at 0,0) when [placement] is null.
+ * Host-testable without WindowManager.
+ */
+internal fun cutoutOutlineWindowSpec(
+    placement: CutoutOutlinePlacement?,
+    boxExtraPx: Int,
+    lineWidthPx: Int,
+    lineHeightPx: Int,
+): CutoutOutlineWindowSpec = if (placement == null) {
+    CutoutOutlineWindowSpec(lineWidthPx, lineHeightPx, 0, 0, lineMode = true)
+} else {
+    CutoutOutlineWindowSpec(
+        widthPx = placement.holeWidthPx + 2 * boxExtraPx,
+        heightPx = placement.holeHeightPx + 2 * boxExtraPx,
+        xPx = placement.xPx,
+        yPx = placement.yPx,
+        lineMode = false,
+    )
+}
+
+private fun clampToScreen(raw: Int, boxSize: Int, maxPx: Int): Int {
+    val lower = maxOf(0, raw)
+    if (maxPx <= 0) return lower
+    return minOf(lower, maxOf(0, maxPx - boxSize))
 }
