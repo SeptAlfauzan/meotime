@@ -150,7 +150,13 @@ class AppContainer(private val context: Context) {
     init {
         val useCases = MeotimeUseCases(repository, todayKey)
         val appLanguageFlow = useCases.observeAppLanguage()
-        overlayManager = OverlayManager(context, appIconProvider, scope, appLanguageFlow)
+        overlayManager = OverlayManager(
+            context,
+            appIconProvider,
+            scope,
+            appLanguageFlow,
+            trackerDesignFlow = useCases.observeTrackerDesign(),
+        )
         usageTrackerController = UsageTrackerController(
             renderer = TrackerRenderer { overlayManager.renderTracker(it) },
             clock = clock,

@@ -14,12 +14,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -36,9 +38,12 @@ import com.septaalfauzan.meotime.domain.AppIconProvider
 import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
 import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.i18n.stringsFor
+import com.septaalfauzan.meotime.presentation.overlay.CutoutOutlineSize
+import com.septaalfauzan.meotime.presentation.overlay.CutoutTrackerOutline
 import com.septaalfauzan.meotime.presentation.overlay.OverlayScreen
 import com.septaalfauzan.meotime.presentation.overlay.SleepingCatOverlayAnimation
 import com.septaalfauzan.meotime.presentation.overlay.UsageTrackerOverlayScreen
+import com.septaalfauzan.meotime.presentation.settings.TrackerDesign
 import com.septaalfauzan.meotime.presentation.theme.MonochromeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -52,6 +57,7 @@ class OverlayManager(
     private val appIconProvider: AppIconProvider,
     private val scope: CoroutineScope,
     private val appLanguageFlow: Flow<String> = flowOf(AppLanguage.EN.code),
+    private val trackerDesignFlow: Flow<TrackerDesign> = flowOf(TrackerDesign.PILL),
 ) {
 
     private class OverlayLifecycleOwner :
@@ -86,6 +92,8 @@ class OverlayManager(
     // instead of rebuilding a window or a composition.
     private var trackerFrame by mutableStateOf<TrackerFrame?>(null)
     private var trackerIcon by mutableStateOf<ImageBitmap?>(null)
+    private var trackerDesign by mutableStateOf(TrackerDesign.PILL)
+    private var trackerCutoutSize by mutableStateOf<CutoutOutlineSize?>(null)
     private var trackerView: ComposeView? = null
     private var trackerParams: WindowManager.LayoutParams? = null
     /** Also records the size of the currently attached window, before the frame is published. */
@@ -93,6 +101,10 @@ class OverlayManager(
 
     /** Last applied anchor Y (physical px); null while hidden, also the log-dedup state. */
     private var appliedAnchorYpx: Int? = null
+
+    /** Last applied outline placement; null in line mode or while hidden. */
+    private var appliedPlacement: CutoutOutlinePlacement? = null
+    private var appliedLineMode = false
 
     /**
      * Today's visual top expressed physical-from-top: status frame + fixed 10dp.
@@ -211,6 +223,11 @@ class OverlayManager(
         }
         if (trackerView == null && !createTrackerViewOnMain(frame)) return
         trackerFrame = frame
+        syncTrackerIconOnMain(frame)
+        if (trackerDesign == TrackerDesign.CUTOUT) {
+            applyOutlinePlacementOnMain(frame.packageName)
+            return
+        }
         if (trackerExpanded != frame.expanded) {
             trackerExpanded = frame.expanded
             val view = trackerView
@@ -253,6 +270,10 @@ class OverlayManager(
                 }
             }
         }
+    }
+
+    /** Icon loads once per package; pill consumes it, outline ignores it. */
+    private fun syncTrackerIconOnMain(frame: TrackerFrame) {
         if (iconPackageName != frame.packageName) {
             iconJob?.cancel()
             iconPackageName = frame.packageName
@@ -296,15 +317,24 @@ class OverlayManager(
             setContent {
                 val languageCode by appLanguageFlow.collectAsState(initial = AppLanguage.EN.code)
                 val strings = stringsFor(AppLanguage.fromCode(languageCode))
+                val design by trackerDesignFlow.collectAsState(initial = TrackerDesign.PILL)
+                LaunchedEffect(design) { applyTrackerDesignOnMain(design) }
                 val current = trackerFrame
                 if (current != null) {
                     CompositionLocalProvider(LocalAppStrings provides strings) {
                         MonochromeTheme {
-                            UsageTrackerOverlayScreen(
-                                frame = current,
-                                appIcon = trackerIcon,
-                                onTap = { onTrackerTap() },
-                            )
+                            when (trackerDesign) {
+                                TrackerDesign.PILL -> UsageTrackerOverlayScreen(
+                                    frame = current,
+                                    appIcon = trackerIcon,
+                                    onTap = { onTrackerTap() },
+                                )
+                                TrackerDesign.CUTOUT -> CutoutTrackerOutline(
+                                    frame = current,
+                                    cutoutSize = trackerCutoutSize,
+                                    onTap = { onTrackerTap() },
+                                )
+                            }
                         }
                     }
                 }
@@ -317,15 +347,143 @@ class OverlayManager(
             trackerExpanded = null
             trackerParams = null
             appliedAnchorYpx = null
+            appliedPlacement = null
+            appliedLineMode = false
             return false
         }
         trackerView = view
         appliedAnchorYpx = params.y
-        Log.i(TAG, "Tracker anchor y=${params.y} for ${frame.packageName}")
+        if (trackerDesign == TrackerDesign.CUTOUT) {
+            appliedPlacement = currentOutlinePlacementPx()
+            appliedLineMode = appliedPlacement == null
+            trackerCutoutSize = currentCutoutSizeDp(appliedPlacement)
+            Log.i(
+                TAG,
+                if (appliedLineMode) {
+                    "Tracker outline top-line for ${frame.packageName}"
+                } else {
+                    "Tracker outline x=${params.x} y=${params.y} for ${frame.packageName}"
+                },
+            )
+        } else {
+            Log.i(TAG, "Tracker anchor y=${params.y} for ${frame.packageName}")
+        }
         return true
     }
 
-    private fun trackerLayoutParams(expanded: Boolean) = WindowManager.LayoutParams(
+    /** Style switch while visible: rebuild the window so params match the new design. */
+    private fun applyTrackerDesignOnMain(design: TrackerDesign) {
+        if (design == trackerDesign) return
+        val frame = trackerFrame
+        trackerDesign = design
+        if (frame == null || trackerView == null) return
+        val savedIcon = trackerIcon
+        removeTrackerOnMain()
+        trackerFrame = frame
+        trackerIcon = savedIcon
+        iconPackageName = frame.packageName
+        if (!createTrackerViewOnMain(frame)) {
+            trackerFrame = null
+        }
+    }
+
+    /** Recompute outline window per tick; only relayouts when placement changed. */
+    private fun applyOutlinePlacementOnMain(packageName: String) {
+        val placement = currentOutlinePlacementPx()
+        val size = currentCutoutSizeDp(placement)
+        if (size != trackerCutoutSize) trackerCutoutSize = size
+        val lineMode = placement == null
+        if (placement == appliedPlacement && lineMode == appliedLineMode) return
+        val view = trackerView ?: return
+        val params = trackerParams ?: return
+        val previous = paramsSnapshot(params)
+        applyOutlineParams(params, placement)
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            restoreParams(params, previous)
+            Log.w(TAG, "Tracker outline update failed for $packageName", e)
+            return
+        }
+        appliedPlacement = placement
+        appliedLineMode = lineMode
+        Log.i(
+            TAG,
+            if (lineMode) {
+                "Tracker outline top-line for $packageName"
+            } else {
+                "Tracker outline x=${params.x} y=${params.y} for $packageName"
+            },
+        )
+    }
+
+    private data class ParamsSnapshot(
+        val width: Int,
+        val height: Int,
+        val x: Int,
+        val y: Int,
+        val gravity: Int,
+    )
+
+    private fun paramsSnapshot(params: WindowManager.LayoutParams) = ParamsSnapshot(
+        width = params.width,
+        height = params.height,
+        x = params.x,
+        y = params.y,
+        gravity = params.gravity,
+    )
+
+    private fun restoreParams(params: WindowManager.LayoutParams, snapshot: ParamsSnapshot) {
+        params.width = snapshot.width
+        params.height = snapshot.height
+        params.x = snapshot.x
+        params.y = snapshot.y
+        params.gravity = snapshot.gravity
+    }
+
+    private fun applyOutlineParams(
+        params: WindowManager.LayoutParams,
+        placement: CutoutOutlinePlacement?,
+    ) {
+        val extraPx = dpToPx(9f)
+        params.gravity = Gravity.TOP or Gravity.START
+        if (placement == null) {
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT
+            params.height = dpToPx(3f)
+            params.x = 0
+            params.y = 0
+        } else {
+            params.width = placement.holeWidthPx + 2 * extraPx
+            params.height = placement.holeHeightPx + 2 * extraPx
+            params.x = placement.xPx
+            params.y = placement.yPx
+        }
+    }
+
+    private fun trackerLayoutParams(expanded: Boolean): WindowManager.LayoutParams {
+        if (trackerDesign == TrackerDesign.CUTOUT) {
+            val placement = currentOutlinePlacementPx()
+            val extraPx = dpToPx(9f)
+            val width = placement?.let { it.holeWidthPx + 2 * extraPx }
+                ?: ViewGroup.LayoutParams.MATCH_PARENT
+            val height = placement?.let { it.holeHeightPx + 2 * extraPx } ?: dpToPx(3f)
+            return WindowManager.LayoutParams(
+                width,
+                height,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = placement?.xPx ?: 0
+                y = placement?.yPx ?: 0
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        return WindowManager.LayoutParams(
         dpToPx(if (expanded) 358f else 250f),
         dpToPx(if (expanded) 110f else 40f),
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -342,6 +500,7 @@ class OverlayManager(
         y = currentTrackerAnchorYpx()
         layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
     }
 
     private fun clearStaleTrackerViewOnMain(detachedView: ComposeView): Boolean {
@@ -361,6 +520,9 @@ class OverlayManager(
         trackerParams = null
         trackerExpanded = null
         appliedAnchorYpx = null
+        appliedPlacement = null
+        appliedLineMode = false
+        trackerCutoutSize = null
         val view = trackerView ?: return
         trackerView = null
         try {
@@ -384,6 +546,30 @@ class OverlayManager(
             fallbackYPx = fallbackAnchorYpx(),
             topOffsetPx = dpToPx(-20f),
             maxAnchorCenterYPx = dpToPx(48f),
+        )
+    }
+
+    /** Portrait top-edge hole placement for outline style; null = top-line mode. */
+    private fun currentOutlinePlacementPx(): CutoutOutlinePlacement? {
+        if (context.resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
+            return null
+        }
+        val cutout = currentDisplayCutout() ?: return null
+        return cutoutOutlinePlacementPx(
+            rects = cutout.boundingRects.map { CutoutRectPx(it.left, it.top, it.right, it.bottom) },
+            safeInsetTopPx = cutout.safeInsetTop,
+            boxExtraPx = dpToPx(9f),
+            maxTopCenterYPx = dpToPx(48f),
+        )
+    }
+
+    /** Hole size for the outline composable; density conversion at the Android edge. */
+    private fun currentCutoutSizeDp(placement: CutoutOutlinePlacement?): CutoutOutlineSize? {
+        if (placement == null) return null
+        val density = context.resources.displayMetrics.density
+        return CutoutOutlineSize(
+            width = (placement.holeWidthPx / density).dp,
+            height = (placement.holeHeightPx / density).dp,
         )
     }
 
