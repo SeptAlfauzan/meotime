@@ -73,6 +73,9 @@ User superseded two decisions after A33 screenshot review:
   160×32→168×40.
 - User tuning on A33: corner radius `8dp → 32dp` (still clamped to half
   the smaller centreline dimension, so short boxes render as stadium).
+- User then set gap back to `0dp` (extra `3dp`/side both modules);
+  earlier "tracker gone" at `0dp` traced to Samsung background freeze,
+  not geometry — tracker confirmed visible at `1dp`/`32dp` on A33.
 - Unchanged: portrait gate, topmost-rect pick, safe-inset gate, screen
   clamp, line mode, pill anchor, progress colours/start point.
 
