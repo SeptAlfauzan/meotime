@@ -1,11 +1,11 @@
 package com.septaalfauzan.meotime.monitoring
 
 /**
- * One display-cutout bounding rect, reduced to the two fields the anchor reads. A local type
- * rather than `android.graphics.Rect` so the anchor can be host-tested without Robolectric —
+ * One display-cutout bounding rect, reduced to the fields placement reads. A local type
+ * rather than `android.graphics.Rect` so placement can be host-tested without Robolectric —
  * `OverlayManager` does the reduction in one place, when it reads the platform cutout.
  */
-internal data class CutoutRectPx(val top: Int, val bottom: Int)
+internal data class CutoutRectPx(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /**
  * Pill Y (physical px from screen top) for the Dynamic Island-style cutout anchor.
@@ -38,4 +38,42 @@ internal fun trackerAnchorYpx(
     val centerY = (candidate.top + candidate.bottom) / 2
     if (centerY > maxAnchorCenterYPx) return fallbackYPx
     return maxOf(0, centerY - topOffsetPx)
+}
+
+/** Window placement for the outline tracker: top-left physical px + hole size. */
+internal data class CutoutOutlinePlacement(
+    val xPx: Int,
+    val yPx: Int,
+    val holeWidthPx: Int,
+    val holeHeightPx: Int,
+)
+
+/**
+ * Outline window placement centred on the top-edge hole. Returns null (caller
+ * uses the full-width top line) when there is no qualifying hole: no rects, no
+ * top safe inset, or the topmost rect centre lies beyond [maxTopCenterYPx]
+ * (stale side-hole centre mid-screen). Window box is the hole plus
+ * [boxExtraPx] per side; x/y clamp at 0 so corner holes stay on screen.
+ */
+internal fun cutoutOutlinePlacementPx(
+    rects: List<CutoutRectPx>,
+    safeInsetTopPx: Int,
+    boxExtraPx: Int,
+    maxTopCenterYPx: Int,
+): CutoutOutlinePlacement? {
+    if (safeInsetTopPx <= 0 || rects.isEmpty()) return null
+    val candidate = rects.minByOrNull { it.top } ?: return null
+    val centerX = (candidate.left + candidate.right) / 2
+    val centerY = (candidate.top + candidate.bottom) / 2
+    if (centerY > maxTopCenterYPx) return null
+    val holeWidthPx = candidate.right - candidate.left
+    val holeHeightPx = candidate.bottom - candidate.top
+    val boxWidthPx = holeWidthPx + 2 * boxExtraPx
+    val boxHeightPx = holeHeightPx + 2 * boxExtraPx
+    return CutoutOutlinePlacement(
+        xPx = maxOf(0, centerX - boxWidthPx / 2),
+        yPx = maxOf(0, centerY - boxHeightPx / 2),
+        holeWidthPx = holeWidthPx,
+        holeHeightPx = holeHeightPx,
+    )
 }

@@ -7,13 +7,13 @@ class CutoutAnchorTest {
 
     @Test fun anchorPlacesCameraNearPillTop() {
         // Hole 20..60px, centre 40px; camera 8px below pill top -> y=32 (shift-down B anchor)
-        assertEquals(32, trackerAnchorYpx(listOf(CutoutRectPx(20, 60)), safeInsetTopPx = 60,
+        assertEquals(32, trackerAnchorYpx(listOf(CutoutRectPx(left = 0, top = 20, right = 0, bottom = 60)), safeInsetTopPx = 60,
             fallbackYPx = 99, topOffsetPx = 8, maxAnchorCenterYPx = 96))
     }
 
     @Test fun anchorClampsAtScreenTop() {
         // Centre 6px above pill-top offset 8px -> clamped 0, never negative
-        assertEquals(0, trackerAnchorYpx(listOf(CutoutRectPx(0, 12)), safeInsetTopPx = 12,
+        assertEquals(0, trackerAnchorYpx(listOf(CutoutRectPx(left = 0, top = 0, right = 0, bottom = 12)), safeInsetTopPx = 12,
             fallbackYPx = 99, topOffsetPx = 8, maxAnchorCenterYPx = 96))
     }
 
@@ -24,19 +24,45 @@ class CutoutAnchorTest {
 
     @Test fun sideCutoutWithZeroTopInsetFallsBack() {
         // Landscape hole: rect present, top inset 0 -> fallback even though rect centre near top of its band
-        assertEquals(99, trackerAnchorYpx(listOf(CutoutRectPx(20, 60)), safeInsetTopPx = 0,
+        assertEquals(99, trackerAnchorYpx(listOf(CutoutRectPx(left = 0, top = 20, right = 0, bottom = 60)), safeInsetTopPx = 0,
             fallbackYPx = 99, topOffsetPx = 8, maxAnchorCenterYPx = 96))
     }
 
     @Test fun centreBeyondTopBandFallsBack() {
         // Stale/canonical side-hole centre mid-screen -> fallback, pill never parks mid-screen
-        assertEquals(99, trackerAnchorYpx(listOf(CutoutRectPx(380, 420)), safeInsetTopPx = 420,
+        assertEquals(99, trackerAnchorYpx(listOf(CutoutRectPx(left = 0, top = 380, right = 0, bottom = 420)), safeInsetTopPx = 420,
             fallbackYPx = 99, topOffsetPx = 8, maxAnchorCenterYPx = 96))
     }
 
     @Test fun topmostRectWinsWhenSeveralPresent() {
         assertEquals(32, trackerAnchorYpx(
-            listOf(CutoutRectPx(200, 240), CutoutRectPx(20, 60)), safeInsetTopPx = 60,
+            listOf(CutoutRectPx(left = 0, top = 200, right = 0, bottom = 240), CutoutRectPx(left = 0, top = 20, right = 0, bottom = 60)), safeInsetTopPx = 60,
             fallbackYPx = 99, topOffsetPx = 8, maxAnchorCenterYPx = 96))
+    }
+
+    @Test fun outlineCentresOnHole() {
+        // Hole 100..140 x 20..60, centre (120,40); box 40+36=76 wide, 40+36=76 tall; extra 18
+        assertEquals(
+            CutoutOutlinePlacement(xPx = 82, yPx = 2, holeWidthPx = 40, holeHeightPx = 40),
+            cutoutOutlinePlacementPx(
+                listOf(CutoutRectPx(left = 100, top = 20, right = 140, bottom = 60)),
+                safeInsetTopPx = 60, boxExtraPx = 18, maxTopCenterYPx = 96,
+            ),
+        )
+    }
+
+    @Test fun outlineClampsAtLeftEdge() {
+        // Corner hole centre x=20 < box half 38 -> x=0
+        assertEquals(0, cutoutOutlinePlacementPx(
+            listOf(CutoutRectPx(left = 0, top = 20, right = 40, bottom = 60)),
+            safeInsetTopPx = 60, boxExtraPx = 18, maxTopCenterYPx = 96)?.xPx)
+    }
+
+    @Test fun outlineFallsBackWithoutQualifyingHole() {
+        assertEquals(null, cutoutOutlinePlacementPx(emptyList(), 0, 18, 96))
+        assertEquals(null, cutoutOutlinePlacementPx(
+            listOf(CutoutRectPx(left = 380, top = 20, right = 420, bottom = 60)), 0, 18, 96))
+        assertEquals(null, cutoutOutlinePlacementPx(
+            listOf(CutoutRectPx(left = 100, top = 380, right = 140, bottom = 420)), 420, 18, 96))
     }
 }

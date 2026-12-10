@@ -379,7 +379,7 @@ class OverlayManager(
         }
         val cutout = currentDisplayCutout() ?: return fallbackAnchorYpx()
         return trackerAnchorYpx(
-            rects = cutout.boundingRects.map { CutoutRectPx(it.top, it.bottom) },
+            rects = cutout.boundingRects.map { CutoutRectPx(it.left, it.top, it.right, it.bottom) },
             safeInsetTopPx = cutout.safeInsetTop,
             fallbackYPx = fallbackAnchorYpx(),
             topOffsetPx = dpToPx(-20f),
