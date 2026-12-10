@@ -117,4 +117,34 @@ class SettingsViewModelTest {
 
         assertEquals(AppLanguage.EN, viewModel.state.value.language)
     }
+
+    @Test
+    fun defaultsToPillDesign() {
+        assertEquals(TrackerDesign.PILL, newViewModel().state.value.trackerDesign)
+    }
+
+    @Test
+    fun reflectsStoredCutoutDesign() {
+        repository.values.value = mapOf("trackerDesign" to "cutout")
+
+        assertEquals(TrackerDesign.CUTOUT, newViewModel().state.value.trackerDesign)
+    }
+
+    @Test
+    fun unknownStoredDesignFallsBackToPill() {
+        repository.values.value = mapOf("trackerDesign" to "bogus")
+
+        assertEquals(TrackerDesign.PILL, newViewModel().state.value.trackerDesign)
+    }
+
+    @Test
+    fun setTrackerDesignPersistsCode() = runTest {
+        val viewModel = newViewModel()
+
+        viewModel.setTrackerDesign(TrackerDesign.CUTOUT)
+        advanceUntilIdle()
+
+        assertEquals("cutout", repository.values.value["trackerDesign"])
+        assertEquals(TrackerDesign.CUTOUT, viewModel.state.value.trackerDesign)
+    }
 }

@@ -213,6 +213,9 @@ data class AppStrings(
     val languageEnglish: String,
     val languageIndonesian: String,
     val versionLabel: String,
+    val trackerDesignSection: String,
+    val trackerDesignPill: String,
+    val trackerDesignCutout: String,
 )
 
 fun stringsFor(language: AppLanguage): AppStrings = when (language) {
@@ -442,6 +445,9 @@ internal val englishStrings = AppStrings(
     languageEnglish = "English",
     languageIndonesian = "Bahasa Indonesia",
     versionLabel = "Version 1.0.0",
+    trackerDesignSection = "Usage tracker",
+    trackerDesignPill = "Pill (classic)",
+    trackerDesignCutout = "Cutout outline",
 )
 
 internal val indonesianStrings = AppStrings(
@@ -666,4 +672,7 @@ internal val indonesianStrings = AppStrings(
     languageEnglish = "English",
     languageIndonesian = "Bahasa Indonesia",
     versionLabel = "Versi 1.0.0",
+    trackerDesignSection = "Pelacak penggunaan",
+    trackerDesignPill = "Pil (klasik)",
+    trackerDesignCutout = "Garis tepi potongan",
 )

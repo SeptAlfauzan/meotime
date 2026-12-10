@@ -13,26 +13,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The app-wide setting changed here: language.
+ * The app-wide settings changed here: language and tracker design.
  *
- * The default is the app's documented default, not "not read yet": English. The screen has no
- * separate loading or error state because the preference is local and always has an answer — a
- * missing key *is* the default — so rendering a skeleton would invent a wait that does not exist.
- * The state is populated from the observed preference rather than only seeded, so a value written
- * from anywhere else reaches this screen too.
+ * The defaults are the app's documented defaults, not "not read yet": English
+ * and the classic pill tracker. The screen has no separate loading or error
+ * state because the preferences are local and always have an answer — a
+ * missing key *is* the default — so rendering a skeleton would invent a wait
+ * that does not exist. The state is populated from the observed preferences
+ * rather than only seeded, so a value written from anywhere else reaches
+ * this screen too.
  */
 data class SettingsUiState(
     val language: AppLanguage = AppLanguage.EN,
+    val trackerDesign: TrackerDesign = TrackerDesign.PILL,
 )
 
 /**
- * Reads and writes the app language preference.
+ * Reads and writes the app language and tracker-design preferences.
  *
- * The write is not applied to [state] optimistically. The preference is observed back from the
- * repository, so the control only moves once the write is visible — a failed write leaves the radio
- * where it was instead of showing a setting the app is not using. The collector swallows read
- * failures and keeps the default, because a preference store that cannot be read must not take the
- * screen down with it.
+ * The writes are not applied to [state] optimistically. The preferences are
+ * observed back from the repository, so a control only moves once the write
+ * is visible — a failed write leaves the radio where it was instead of
+ * showing a setting the app is not using. The collectors swallow read
+ * failures and keep the defaults, because a preference store that cannot be
+ * read must not take the screen down with it.
  */
 class SettingsViewModel(
     private val useCases: MeotimeUseCases,
@@ -47,12 +51,30 @@ class SettingsViewModel(
                 .catch { }
                 .collect { code -> _state.update { it.copy(language = AppLanguage.fromCode(code)) } }
         }
+        viewModelScope.launch {
+            useCases.observeTrackerDesign()
+                .catch { }
+                .collect { design -> _state.update { it.copy(trackerDesign = design) } }
+        }
     }
 
     fun setLanguage(language: AppLanguage) {
         viewModelScope.launch {
             try {
                 useCases.setAppLanguage(language.code)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // The observed preference is the source of truth: a failed write simply never
+                // reaches the radio, so there is nothing to roll back and nothing to crash.
+            }
+        }
+    }
+
+    fun setTrackerDesign(design: TrackerDesign) {
+        viewModelScope.launch {
+            try {
+                useCases.setTrackerDesign(design)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {

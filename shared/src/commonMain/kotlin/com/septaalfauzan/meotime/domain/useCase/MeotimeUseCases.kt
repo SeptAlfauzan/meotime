@@ -6,6 +6,7 @@ import com.septaalfauzan.meotime.domain.model.DailyUsagePoint
 import com.septaalfauzan.meotime.domain.model.HourlyUsagePoint
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
 import com.septaalfauzan.meotime.domain.model.WeeklyLimits
+import com.septaalfauzan.meotime.presentation.settings.TrackerDesign
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -27,6 +28,13 @@ class MeotimeUseCases(
 
     suspend fun setAppLanguage(code: String) {
         repository.putSyncValue("appLanguage", code)
+    }
+
+    fun observeTrackerDesign(): Flow<TrackerDesign> =
+        repository.observeSyncValue("trackerDesign").map { TrackerDesign.fromCode(it) }
+
+    suspend fun setTrackerDesign(design: TrackerDesign) {
+        repository.putSyncValue("trackerDesign", design.code)
     }
 
     suspend fun addMonitoredApp(
