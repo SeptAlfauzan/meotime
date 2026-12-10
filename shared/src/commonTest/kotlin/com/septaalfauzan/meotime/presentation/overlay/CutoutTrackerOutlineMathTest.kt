@@ -14,48 +14,40 @@ class CutoutTrackerOutlineMathTest {
         assertEquals(1f, cutoutProgressFraction(140))
     }
 
-    @Test fun cornerRadiusIsHalfOfSmallerDimension() {
-        assertEquals(14.dp, cutoutCornerRadius(width = 28.dp, height = 28.dp))
-        assertEquals(14.dp, cutoutCornerRadius(width = 84.dp, height = 28.dp))
-        assertEquals(16.dp, cutoutCornerRadius(width = 160.dp, height = 32.dp))
-    }
-
     @Test fun outlineBoxSizeLeavesGapPlusStrokeAroundHole() {
-        // Box = hole bounds + 2 * (6dp gap + 3dp stroke) per dimension.
+        // Box = hole bounds + 2 * (2dp gap + 3dp stroke) per dimension.
         assertEquals(
-            CutoutOutlineSize(46.dp, 46.dp),
+            CutoutOutlineSize(38.dp, 38.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(28.dp, 28.dp)),
         )
         assertEquals(
-            CutoutOutlineSize(102.dp, 46.dp),
+            CutoutOutlineSize(94.dp, 38.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(84.dp, 28.dp)),
         )
         assertEquals(
-            CutoutOutlineSize(178.dp, 50.dp),
+            CutoutOutlineSize(170.dp, 42.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(160.dp, 32.dp)),
         )
     }
 
-    @Test fun outlineGeometryCentresStrokeOutsideHoleBounds() {
-        // Punch: 46dp box, stroke centreline rect 43dp, radius half of that.
-        val punch = cutoutOutlineGeometry(canvasWidth = 46.dp, canvasHeight = 46.dp, stroke = 3.dp)
+    @Test fun outlineGeometryIsSharpRectOutsideHoleBounds() {
+        // Punch: 38dp box, stroke centreline rect 35dp, sharp corners.
+        val punch = cutoutOutlineGeometry(canvasWidth = 38.dp, canvasHeight = 38.dp, stroke = 3.dp)
         assertEquals(1.5.dp, punch.left)
         assertEquals(1.5.dp, punch.top)
-        assertEquals(44.5.dp, punch.right)
-        assertEquals(44.5.dp, punch.bottom)
-        assertEquals(21.5.dp, punch.cornerRadius)
-        assertEquals(23.dp, punch.startX)
+        assertEquals(36.5.dp, punch.right)
+        assertEquals(36.5.dp, punch.bottom)
+        assertEquals(0.dp, punch.cornerRadius)
+        assertEquals(19.dp, punch.startX)
         assertEquals(1.5.dp, punch.startY)
 
-        // Pill: radius capped by centreline height (46-3=43dp), not hole height.
-        val pill = cutoutOutlineGeometry(canvasWidth = 102.dp, canvasHeight = 46.dp, stroke = 3.dp)
+        val pill = cutoutOutlineGeometry(canvasWidth = 94.dp, canvasHeight = 38.dp, stroke = 3.dp)
         assertEquals(1.5.dp, pill.left)
-        assertEquals(100.5.dp, pill.right)
-        assertEquals(21.5.dp, pill.cornerRadius)
+        assertEquals(92.5.dp, pill.right)
+        assertEquals(0.dp, pill.cornerRadius)
 
-        // Notch: centreline 175x47, radius 23.5dp.
-        val notch = cutoutOutlineGeometry(canvasWidth = 178.dp, canvasHeight = 50.dp, stroke = 3.dp)
-        assertEquals(23.5.dp, notch.cornerRadius)
+        val notch = cutoutOutlineGeometry(canvasWidth = 170.dp, canvasHeight = 42.dp, stroke = 3.dp)
+        assertEquals(0.dp, notch.cornerRadius)
     }
 
     @Test fun outlineGeometryClampsDegenerateCanvas() {

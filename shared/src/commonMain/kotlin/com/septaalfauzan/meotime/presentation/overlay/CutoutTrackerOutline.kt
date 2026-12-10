@@ -31,9 +31,6 @@ data class CutoutOutlineSize(val width: Dp, val height: Dp)
 internal fun cutoutProgressFraction(percent: Int): Float =
     percent.coerceIn(0, 100) / 100f
 
-internal fun cutoutCornerRadius(width: Dp, height: Dp): Dp =
-    minOf(width, height) / 2
-
 internal data class CutoutOutlineGeometry(
     val left: Dp,
     val top: Dp,
@@ -59,8 +56,8 @@ internal fun cutoutOutlineBoxSize(cutoutSize: CutoutOutlineSize): CutoutOutlineS
 
 /**
  * Stroke-centreline rect inside a box of [canvasWidth]×[canvasHeight]:
- * inset by half the stroke, corner radius half the smaller centreline
- * dimension (circle/stadium endpoints), start at top-centre.
+ * inset by half the stroke, sharp corners (literal bounding rect),
+ * start at top-centre.
  */
 internal fun cutoutOutlineGeometry(
     canvasWidth: Dp,
@@ -76,7 +73,7 @@ internal fun cutoutOutlineGeometry(
         top = inset,
         right = right,
         bottom = inset + rectHeight,
-        cornerRadius = cutoutCornerRadius(rectWidth, rectHeight),
+        cornerRadius = 0.dp,
         startX = (inset + right) / 2,
         startY = inset,
     )
@@ -92,14 +89,21 @@ private fun cutoutOutlinePath(
     startX: Float,
 ): Path = Path().apply {
     moveTo(startX, top)
-    lineTo(right - cornerRadius, top)
-    arcTo(Rect(right - 2 * cornerRadius, top, right, top + 2 * cornerRadius), -90f, 90f, false)
-    lineTo(right, bottom - cornerRadius)
-    arcTo(Rect(right - 2 * cornerRadius, bottom - 2 * cornerRadius, right, bottom), 0f, 90f, false)
-    lineTo(left + cornerRadius, bottom)
-    arcTo(Rect(left, bottom - 2 * cornerRadius, left + 2 * cornerRadius, bottom), 90f, 90f, false)
-    lineTo(left, top + cornerRadius)
-    arcTo(Rect(left, top, left + 2 * cornerRadius, top + 2 * cornerRadius), 180f, 90f, false)
+    if (cornerRadius == 0f) {
+        lineTo(right, top)
+        lineTo(right, bottom)
+        lineTo(left, bottom)
+        lineTo(left, top)
+    } else {
+        lineTo(right - cornerRadius, top)
+        arcTo(Rect(right - 2 * cornerRadius, top, right, top + 2 * cornerRadius), -90f, 90f, false)
+        lineTo(right, bottom - cornerRadius)
+        arcTo(Rect(right - 2 * cornerRadius, bottom - 2 * cornerRadius, right, bottom), 0f, 90f, false)
+        lineTo(left + cornerRadius, bottom)
+        arcTo(Rect(left, bottom - 2 * cornerRadius, left + 2 * cornerRadius, bottom), 90f, 90f, false)
+        lineTo(left, top + cornerRadius)
+        arcTo(Rect(left, top, left + 2 * cornerRadius, top + 2 * cornerRadius), 180f, 90f, false)
+    }
     lineTo(startX, top)
     close()
 }
@@ -110,7 +114,7 @@ private object CutoutOutlinePalette {
     val Track = Color.White.copy(alpha = 0.18f)
 }
 
-private val OutlinePadding = 6.dp
+private val OutlinePadding = 2.dp
 private val OutlineStroke = 3.dp
 private val TopLineHeight = 3.dp
 
