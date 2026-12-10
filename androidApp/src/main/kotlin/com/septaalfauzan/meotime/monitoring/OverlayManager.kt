@@ -500,7 +500,7 @@ class OverlayManager(
     ) {
         val spec = cutoutOutlineWindowSpec(
             placement = placement,
-            boxExtraPx = dpToPx(3f),
+            boxExtraPx = dpToPx(4f),
             lineWidthPx = ViewGroup.LayoutParams.MATCH_PARENT,
             lineHeightPx = dpToPx(3f),
         )
@@ -514,7 +514,7 @@ class OverlayManager(
     private fun trackerLayoutParams(expanded: Boolean): WindowManager.LayoutParams {
         if (trackerDesign == TrackerDesign.CUTOUT) {
             val placement = currentOutlinePlacementPx()
-            val extraPx = dpToPx(3f)
+            val extraPx = dpToPx(4f)
             val width = placement?.let { it.holeWidthPx + 2 * extraPx }
                 ?: ViewGroup.LayoutParams.MATCH_PARENT
             val height = placement?.let { it.holeHeightPx + 2 * extraPx } ?: dpToPx(3f)
@@ -610,7 +610,7 @@ class OverlayManager(
         return cutoutOutlinePlacementPx(
             rects = cutout.boundingRects.map { CutoutRectPx(it.left, it.top, it.right, it.bottom) },
             safeInsetTopPx = cutout.safeInsetTop,
-            boxExtraPx = dpToPx(3f),
+            boxExtraPx = dpToPx(4f),
             maxTopCenterYPx = dpToPx(48f),
             maxXPx = metrics.widthPixels,
             maxYPx = metrics.heightPixels,

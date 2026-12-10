@@ -14,39 +14,39 @@ class CutoutTrackerOutlineMathTest {
         assertEquals(1f, cutoutProgressFraction(140))
     }
 
-    @Test fun outlineBoxSizeLeavesStrokeOnlyAroundHole() {
-        // Box = hole bounds + 2 * (0dp gap + 3dp stroke) per dimension.
+    @Test fun outlineBoxSizeLeavesGapPlusStrokeAroundHole() {
+        // Box = hole bounds + 2 * (1dp gap + 3dp stroke) per dimension.
         assertEquals(
-            CutoutOutlineSize(34.dp, 34.dp),
+            CutoutOutlineSize(36.dp, 36.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(28.dp, 28.dp)),
         )
         assertEquals(
-            CutoutOutlineSize(90.dp, 34.dp),
+            CutoutOutlineSize(92.dp, 36.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(84.dp, 28.dp)),
         )
         assertEquals(
-            CutoutOutlineSize(166.dp, 38.dp),
+            CutoutOutlineSize(168.dp, 40.dp),
             cutoutOutlineBoxSize(CutoutOutlineSize(160.dp, 32.dp)),
         )
     }
 
     @Test fun outlineGeometryRoundsCornersOutsideHoleBounds() {
-        // Punch: 34dp box, stroke centreline rect 31dp, 8dp corner radius.
-        val punch = cutoutOutlineGeometry(canvasWidth = 34.dp, canvasHeight = 34.dp, stroke = 3.dp)
+        // Punch: 36dp box, stroke centreline rect 33dp, 8dp corner radius.
+        val punch = cutoutOutlineGeometry(canvasWidth = 36.dp, canvasHeight = 36.dp, stroke = 3.dp)
         assertEquals(1.5.dp, punch.left)
         assertEquals(1.5.dp, punch.top)
-        assertEquals(32.5.dp, punch.right)
-        assertEquals(32.5.dp, punch.bottom)
+        assertEquals(34.5.dp, punch.right)
+        assertEquals(34.5.dp, punch.bottom)
         assertEquals(8.dp, punch.cornerRadius)
-        assertEquals(17.dp, punch.startX)
+        assertEquals(18.dp, punch.startX)
         assertEquals(1.5.dp, punch.startY)
 
-        val pill = cutoutOutlineGeometry(canvasWidth = 90.dp, canvasHeight = 34.dp, stroke = 3.dp)
+        val pill = cutoutOutlineGeometry(canvasWidth = 92.dp, canvasHeight = 36.dp, stroke = 3.dp)
         assertEquals(1.5.dp, pill.left)
-        assertEquals(88.5.dp, pill.right)
+        assertEquals(90.5.dp, pill.right)
         assertEquals(8.dp, pill.cornerRadius)
 
-        val notch = cutoutOutlineGeometry(canvasWidth = 166.dp, canvasHeight = 38.dp, stroke = 3.dp)
+        val notch = cutoutOutlineGeometry(canvasWidth = 168.dp, canvasHeight = 40.dp, stroke = 3.dp)
         assertEquals(8.dp, notch.cornerRadius)
 
         // Radius clamps to half the smaller centreline dimension on tiny boxes.

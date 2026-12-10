@@ -114,7 +114,7 @@ private object CutoutOutlinePalette {
     val Track = Color.White.copy(alpha = 0.18f)
 }
 
-private val OutlinePadding = 0.dp
+private val OutlinePadding = 1.dp
 private val OutlineStroke = 3.dp
 private val OutlineCornerRadius = 8.dp
 private val TopLineHeight = 3.dp

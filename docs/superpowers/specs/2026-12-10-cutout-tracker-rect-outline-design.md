@@ -67,6 +67,10 @@ User superseded two decisions after A33 screenshot review:
   (`dpToPx(5f) → dpToPx(3f)` ×3 sites). Test expectations updated:
   boxes 28→34, 84×28→90×34, 160×32→166×38; radius `8.dp` normal,
   clamped on tiny boxes, `0` degenerate.
+- User reported tracker gone at `0dp` gap on A33; trial `1dp` gap:
+  `OutlinePadding = 1.dp`, extra `4dp`/side (`dpToPx(4f)` ×3 sites,
+  line-mode heights stay `3dp`). Boxes 28→36, 84×28→92×36,
+  160×32→168×40.
 - Unchanged: portrait gate, topmost-rect pick, safe-inset gate, screen
   clamp, line mode, pill anchor, progress colours/start point.
 
