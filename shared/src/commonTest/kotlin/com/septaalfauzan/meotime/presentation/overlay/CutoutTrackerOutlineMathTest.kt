@@ -31,23 +31,23 @@ class CutoutTrackerOutlineMathTest {
     }
 
     @Test fun outlineGeometryRoundsCornersOutsideHoleBounds() {
-        // Punch: 36dp box, stroke centreline rect 33dp, 8dp corner radius.
+        // Punch: 36dp box, stroke centreline rect 33dp, radius 32dp clamped to half smaller side.
         val punch = cutoutOutlineGeometry(canvasWidth = 36.dp, canvasHeight = 36.dp, stroke = 3.dp)
         assertEquals(1.5.dp, punch.left)
         assertEquals(1.5.dp, punch.top)
         assertEquals(34.5.dp, punch.right)
         assertEquals(34.5.dp, punch.bottom)
-        assertEquals(8.dp, punch.cornerRadius)
+        assertEquals(16.5.dp, punch.cornerRadius)
         assertEquals(18.dp, punch.startX)
         assertEquals(1.5.dp, punch.startY)
 
         val pill = cutoutOutlineGeometry(canvasWidth = 92.dp, canvasHeight = 36.dp, stroke = 3.dp)
         assertEquals(1.5.dp, pill.left)
         assertEquals(90.5.dp, pill.right)
-        assertEquals(8.dp, pill.cornerRadius)
+        assertEquals(16.5.dp, pill.cornerRadius)
 
         val notch = cutoutOutlineGeometry(canvasWidth = 168.dp, canvasHeight = 40.dp, stroke = 3.dp)
-        assertEquals(8.dp, notch.cornerRadius)
+        assertEquals(18.5.dp, notch.cornerRadius)
 
         // Radius clamps to half the smaller centreline dimension on tiny boxes.
         val small = cutoutOutlineGeometry(canvasWidth = 10.dp, canvasHeight = 10.dp, stroke = 3.dp)

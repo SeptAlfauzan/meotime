@@ -71,6 +71,8 @@ User superseded two decisions after A33 screenshot review:
   `OutlinePadding = 1.dp`, extra `4dp`/side (`dpToPx(4f)` ×3 sites,
   line-mode heights stay `3dp`). Boxes 28→36, 84×28→92×36,
   160×32→168×40.
+- User tuning on A33: corner radius `8dp → 32dp` (still clamped to half
+  the smaller centreline dimension, so short boxes render as stadium).
 - Unchanged: portrait gate, topmost-rect pick, safe-inset gate, screen
   clamp, line mode, pill anchor, progress colours/start point.
 

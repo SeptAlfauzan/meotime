@@ -116,7 +116,7 @@ private object CutoutOutlinePalette {
 
 private val OutlinePadding = 1.dp
 private val OutlineStroke = 3.dp
-private val OutlineCornerRadius = 8.dp
+private val OutlineCornerRadius = 32.dp
 private val TopLineHeight = 3.dp
 
 /**
