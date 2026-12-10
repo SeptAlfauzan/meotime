@@ -304,9 +304,10 @@ class OverlayManager(
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) = Unit
                 override fun onViewDetachedFromWindow(v: View) {
-                    // Normal hides null trackerView before removeView, so identity-confirmed
-                    // clears here are system-initiated detaches (e.g. recents), worth logging.
-                    if (clearStaleTrackerViewOnMain(v as ComposeView)) {
+                    // Normal hides null trackerView before removeView, and the design-switch
+                    // recreate suppresses its own detach via recreatingTrackerView, so
+                    // identity-confirmed clears here are system-initiated (e.g. recents).
+                    if (!recreatingTrackerView && clearStaleTrackerViewOnMain(v as ComposeView)) {
                         Log.w(TAG, "Tracker window detached for ${trackerFrame?.packageName}")
                     }
                 }
@@ -371,14 +372,44 @@ class OverlayManager(
         return true
     }
 
-    /** Style switch while visible: rebuild the window so params match the new design. */
+    /**
+     * Style switch while visible: rebuild the window so params match the new design.
+     *
+     * Preserve-recreate must NOT go through [removeTrackerOnMain] alone: that
+     * nulls the tracker identity fields, then restores them, but the old
+     * view's detach listener still runs and clears the NEW view's identity —
+     * the next tick then creates a second window and orphans the first.
+     * Remove + recreate here with the detach listener suppressed via the
+     * [recreatingTrackerView] guard, identity fields rebuilt by create.
+     */
+    private var recreatingTrackerView = false
+
     private fun applyTrackerDesignOnMain(design: TrackerDesign) {
         if (design == trackerDesign) return
         val frame = trackerFrame
         trackerDesign = design
         if (frame == null || trackerView == null) return
         val savedIcon = trackerIcon
-        removeTrackerOnMain()
+        val oldView = trackerView
+        recreatingTrackerView = true
+        val removed = try {
+            if (oldView != null) windowManager.removeView(oldView)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            recreatingTrackerView = false
+        }
+        trackerView = null
+        trackerParams = null
+        trackerExpanded = null
+        appliedAnchorYpx = null
+        appliedPlacement = null
+        appliedLineMode = false
+        trackerCutoutSize = null
+        if (!removed) {
+            Log.w(TAG, "Tracker window remove failed during design switch for ${frame.packageName}")
+        }
         trackerFrame = frame
         trackerIcon = savedIcon
         iconPackageName = frame.packageName
