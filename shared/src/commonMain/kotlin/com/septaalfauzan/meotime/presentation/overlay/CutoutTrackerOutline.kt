@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,6 +34,76 @@ internal fun cutoutProgressFraction(percent: Int): Float =
 internal fun cutoutCornerRadius(width: Dp, height: Dp): Dp =
     minOf(width, height) / 2
 
+internal data class CutoutOutlineGeometry(
+    val left: Dp,
+    val top: Dp,
+    val right: Dp,
+    val bottom: Dp,
+    val cornerRadius: Dp,
+    val startX: Dp,
+    val startY: Dp,
+)
+
+/**
+ * Box around the hole: per side, gap between hole edge and stroke inner
+ * edge ([OutlinePadding]) plus the stroke itself, so the painted outline
+ * sits entirely outside the physical cutout.
+ */
+internal fun cutoutOutlineBoxSize(cutoutSize: CutoutOutlineSize): CutoutOutlineSize {
+    val extra = OutlinePadding + OutlineStroke
+    return CutoutOutlineSize(
+        width = cutoutSize.width + extra * 2,
+        height = cutoutSize.height + extra * 2,
+    )
+}
+
+/**
+ * Stroke-centreline rect inside a box of [canvasWidth]×[canvasHeight]:
+ * inset by half the stroke, corner radius half the smaller centreline
+ * dimension (circle/stadium endpoints), start at top-centre.
+ */
+internal fun cutoutOutlineGeometry(
+    canvasWidth: Dp,
+    canvasHeight: Dp,
+    stroke: Dp,
+): CutoutOutlineGeometry {
+    val inset = stroke / 2
+    val rectWidth = (canvasWidth - stroke).coerceAtLeast(0.dp)
+    val rectHeight = (canvasHeight - stroke).coerceAtLeast(0.dp)
+    val right = inset + rectWidth
+    return CutoutOutlineGeometry(
+        left = inset,
+        top = inset,
+        right = right,
+        bottom = inset + rectHeight,
+        cornerRadius = cutoutCornerRadius(rectWidth, rectHeight),
+        startX = (inset + right) / 2,
+        startY = inset,
+    )
+}
+
+/** Rounded-rect path starting at top-centre, clockwise. Pixel space. */
+private fun cutoutOutlinePath(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    cornerRadius: Float,
+    startX: Float,
+): Path = Path().apply {
+    moveTo(startX, top)
+    lineTo(right - cornerRadius, top)
+    arcTo(Rect(right - 2 * cornerRadius, top, right, top + 2 * cornerRadius), -90f, 90f, false)
+    lineTo(right, bottom - cornerRadius)
+    arcTo(Rect(right - 2 * cornerRadius, bottom - 2 * cornerRadius, right, bottom), 0f, 90f, false)
+    lineTo(left + cornerRadius, bottom)
+    arcTo(Rect(left, bottom - 2 * cornerRadius, left + 2 * cornerRadius, bottom), 90f, 90f, false)
+    lineTo(left, top + cornerRadius)
+    arcTo(Rect(left, top, left + 2 * cornerRadius, top + 2 * cornerRadius), 180f, 90f, false)
+    lineTo(startX, top)
+    close()
+}
+
 private object CutoutOutlinePalette {
     val Safe = Color(0xFF30D158)
     val NearLimit = Color(0xFFFF9F0A)
@@ -46,9 +115,10 @@ private val OutlineStroke = 3.dp
 private val TopLineHeight = 3.dp
 
 /**
- * Outline-only experiment tracker. Cutout mode traces the cutout bounds with
- * progress (transparent inside, camera visible); null size is handled by the
- * no-cutout line branch. No icon/text/detail rendering in v1.
+ * Outline-only experiment tracker. Cutout mode draws progress on an outline
+ * offset outside the cutout bounds (transparent inside, camera visible);
+ * null size is handled by the no-cutout line branch. No icon/text/detail
+ * rendering in v1.
  */
 @Composable
 fun CutoutTrackerOutline(
@@ -64,13 +134,11 @@ fun CutoutTrackerOutline(
         CutoutOutlinePalette.Safe
     }
     if (cutoutSize != null) {
+        val boxSize = cutoutOutlineBoxSize(cutoutSize)
+        val geometry = cutoutOutlineGeometry(boxSize.width, boxSize.height, OutlineStroke)
         Box(
             modifier = modifier
-                .size(
-                    width = cutoutSize.width + OutlinePadding * 2,
-                    height = cutoutSize.height + OutlinePadding * 2,
-                )
-                .padding(OutlinePadding)
+                .size(width = boxSize.width, height = boxSize.height)
                 .clickable(onClick = onTap)
                 .semantics {
                     contentDescription = strings.percentOfDailyLimitUsed(frame.percent)
@@ -78,43 +146,14 @@ fun CutoutTrackerOutline(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokePx = OutlineStroke.toPx()
-                val left = strokePx / 2
-                val top = strokePx / 2
-                val right = size.width - strokePx / 2
-                val bottom = size.height - strokePx / 2
-                val radius = minOf(
-                    cutoutCornerRadius(cutoutSize.width, cutoutSize.height).toPx(),
-                    (right - left) / 2,
-                    (bottom - top) / 2,
+                val outlinePath = cutoutOutlinePath(
+                    left = geometry.left.toPx(),
+                    top = geometry.top.toPx(),
+                    right = geometry.right.toPx(),
+                    bottom = geometry.bottom.toPx(),
+                    cornerRadius = geometry.cornerRadius.toPx(),
+                    startX = geometry.startX.toPx(),
                 )
-                val centerX = size.width / 2
-                // Path starts at top-centre and runs clockwise, so progress
-                // distance 0 is the agreed start point on every platform.
-                val outlinePath = Path().apply {
-                    moveTo(centerX, top)
-                    lineTo(right - radius, top)
-                    arcTo(
-                        Rect(right - 2 * radius, top, right, top + 2 * radius),
-                        -90f, 90f, false,
-                    )
-                    lineTo(right, bottom - radius)
-                    arcTo(
-                        Rect(right - 2 * radius, bottom - 2 * radius, right, bottom),
-                        0f, 90f, false,
-                    )
-                    lineTo(left + radius, bottom)
-                    arcTo(
-                        Rect(left, bottom - 2 * radius, left + 2 * radius, bottom),
-                        90f, 90f, false,
-                    )
-                    lineTo(left, top + radius)
-                    arcTo(
-                        Rect(left, top, left + 2 * radius, top + 2 * radius),
-                        180f, 90f, false,
-                    )
-                    lineTo(centerX, top)
-                    close()
-                }
                 val strokeStyle = Stroke(width = strokePx, cap = StrokeCap.Round)
                 drawPath(outlinePath, CutoutOutlinePalette.Track, style = strokeStyle)
                 val fraction = cutoutProgressFraction(frame.percent)
