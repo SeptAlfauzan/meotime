@@ -318,7 +318,11 @@ class OverlayManager(
             setContent {
                 val languageCode by appLanguageFlow.collectAsState(initial = AppLanguage.EN.code)
                 val strings = stringsFor(AppLanguage.fromCode(languageCode))
-                val design by trackerDesignFlow.collectAsState(initial = TrackerDesign.PILL)
+                // Seed from current host state, not PILL: a fresh composition that
+                // starts at PILL would fire the effect below, flip the host to
+                // PILL, then the flow's real value flips it back — an endless
+                // recreate ping-pong leaking one window per round trip.
+                val design by trackerDesignFlow.collectAsState(initial = trackerDesign)
                 LaunchedEffect(design) { applyTrackerDesignOnMain(design) }
                 val current = trackerFrame
                 if (current != null) {
