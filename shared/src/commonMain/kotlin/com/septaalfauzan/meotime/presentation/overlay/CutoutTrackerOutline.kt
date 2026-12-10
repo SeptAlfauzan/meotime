@@ -56,8 +56,8 @@ internal fun cutoutOutlineBoxSize(cutoutSize: CutoutOutlineSize): CutoutOutlineS
 
 /**
  * Stroke-centreline rect inside a box of [canvasWidth]×[canvasHeight]:
- * inset by half the stroke, sharp corners (literal bounding rect),
- * start at top-centre.
+ * inset by half the stroke, corner radius clamped to half the smaller
+ * centreline dimension, start at top-centre.
  */
 internal fun cutoutOutlineGeometry(
     canvasWidth: Dp,
@@ -73,7 +73,7 @@ internal fun cutoutOutlineGeometry(
         top = inset,
         right = right,
         bottom = inset + rectHeight,
-        cornerRadius = 0.dp,
+        cornerRadius = minOf(OutlineCornerRadius, rectWidth / 2, rectHeight / 2),
         startX = (inset + right) / 2,
         startY = inset,
     )
@@ -114,8 +114,9 @@ private object CutoutOutlinePalette {
     val Track = Color.White.copy(alpha = 0.18f)
 }
 
-private val OutlinePadding = 2.dp
+private val OutlinePadding = 0.dp
 private val OutlineStroke = 3.dp
+private val OutlineCornerRadius = 8.dp
 private val TopLineHeight = 3.dp
 
 /**
