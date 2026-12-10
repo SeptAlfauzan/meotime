@@ -101,6 +101,25 @@ fun SettingsScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(spacing.lg))
+            SettingsSection(label = strings.trackerDesignSection) {
+                Column(Modifier.selectableGroup()) {
+                    LanguageRow(
+                        label = strings.trackerDesignPill,
+                        selected = state.trackerDesign == TrackerDesign.PILL,
+                        onClick = { viewModel.setTrackerDesign(TrackerDesign.PILL) },
+                    )
+                    HorizontalDivider(
+                        thickness = MeotimeTokens.controls.borderWidth,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    LanguageRow(
+                        label = strings.trackerDesignCutout,
+                        selected = state.trackerDesign == TrackerDesign.CUTOUT,
+                        onClick = { viewModel.setTrackerDesign(TrackerDesign.CUTOUT) },
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(spacing.md))
