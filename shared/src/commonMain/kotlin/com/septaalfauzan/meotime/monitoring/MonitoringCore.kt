@@ -92,6 +92,7 @@ class MonitoringCore(
         val startedAtDate: LocalDate,
         /** The effective per-day limit, or `null` on a no-limit day. */
         val limitSeconds: Long?,
+        val overlayEnabled: Boolean,
         var overlayShown: Boolean,
     ) {
         fun liveSeconds(nowMillis: Long): Long = storedSeconds + (nowMillis - startedAtMillis) / 1000
@@ -100,7 +101,14 @@ class MonitoringCore(
             OverlayDecision(packageName, appName, liveSeconds, limitSeconds)
 
         fun toSnapshot() =
-            SessionSnapshot(packageName, appName, startedAtMillis, storedSeconds, limitSeconds)
+            SessionSnapshot(
+                packageName = packageName,
+                appName = appName,
+                startedAtMillis = startedAtMillis,
+                storedSeconds = storedSeconds,
+                limitSeconds = limitSeconds,
+                overlayEnabled = overlayEnabled,
+            )
     }
 
     private var currentSession: Session? = null
@@ -171,7 +179,9 @@ class MonitoringCore(
             onOverlayDecision(session.toDecision(live, limitSeconds))
             return
         }
-        onUsageTrackerDecision?.invoke(session.toSnapshot())
+        if (session.overlayEnabled) {
+            onUsageTrackerDecision?.invoke(session.toSnapshot())
+        }
         startTicking()
     }
 
@@ -216,6 +226,7 @@ class MonitoringCore(
             // The one place the limit's authoring unit becomes an arithmetic unit. A null here
             // is a no-limit day: the session still runs, but nothing ticks for it.
             limitSeconds = effectiveLimitMinutes(app, date)?.times(60L),
+            overlayEnabled = app.overlayEnabled,
             overlayShown = false,
         )
     }

@@ -161,6 +161,21 @@ class UsageTrackerControllerTest {
     }
 
     @Test
+    fun disabledControllerDoesNotShowTracker() = runTest {
+        val controller = controller(isEnabled = { false })
+        controller.onSessionOpened(snapshot())
+
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertTrue(
+            renderer.frames.isEmpty(),
+            "a disabled controller rendered a frame: ${renderer.frames}",
+        )
+    }
+
+    @Test
     fun openDroppedWhenDisabledBeforeQueuedEventRuns() = runTest {
         // IO-side gate checks are racy: teardown can flip the flag after the call but before the
         // posted open runs. The predicate must be re-read inside the dispatched body.

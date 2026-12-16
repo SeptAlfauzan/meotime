@@ -75,3 +75,42 @@ internal fun hasForegroundSignal(events: List<RawUsageEvent>): Boolean =
             event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
             event.eventType == UsageEvents.Event.ACTIVITY_PAUSED
     }
+
+/**
+ * Whether [packageName] hosts Overview/recents or the home screen: the resolved HOME package
+ * (OEM launcher, e.g. NexusLauncher), or SystemUI (QuickStep host on some versions). Other apps'
+ * pauses are never hosts — B′ must only reconstruct returns from these.
+ */
+internal fun isRecentsHostPackage(packageName: String?, homePackageName: String?): Boolean =
+    packageName != null && (packageName == homePackageName || packageName == "com.android.systemui")
+
+internal fun hasStoppedPackage(events: List<RawUsageEvent>, packageName: String): Boolean =
+    events.any { it.eventType == UsageEvents.Event.ACTIVITY_STOPPED && it.packageName == packageName }
+
+/**
+ * The package to reopen when a window ends with the recents host pausing and nothing resuming.
+ *
+ * Returning via Overview emits no `ACTIVITY_RESUMED` for the returned app on AOSP-class devices
+ * (quickswitch bring-to-front bypasses UsageStats), so the poll loop reconstructs the return from
+ * the host's pause alone: [lastNonHostPackage] is the app that was foreground before the host,
+ * and the window's last relevant event is a host's pause (any host — press/return hosts may
+ * differ, and merged press+return windows never record the host as foreground). A `STOPPED`
+ * candidate (task gone, e.g. swiped away) suppresses reopening. A window ending on a non-host
+ * pause (home split window) never triggers.
+ */
+internal fun recentsReturnPackage(
+    events: List<RawUsageEvent>,
+    lastNonHostPackage: String?,
+    homePackageName: String?,
+): String? {
+    val candidate = lastNonHostPackage ?: return null
+    if (parseForegroundPackage(events) != null) return null
+    if (hasStoppedPackage(events, candidate)) return null
+    val lastRelevant = events.lastOrNull {
+        it.eventType == UsageEvents.Event.ACTIVITY_RESUMED || it.eventType == UsageEvents.Event.ACTIVITY_PAUSED
+    } ?: return null
+    if (lastRelevant.eventType != UsageEvents.Event.ACTIVITY_PAUSED) return null
+    if (!isRecentsHostPackage(lastRelevant.packageName, homePackageName)) return null
+    if (candidate == lastRelevant.packageName) return null
+    return candidate
+}

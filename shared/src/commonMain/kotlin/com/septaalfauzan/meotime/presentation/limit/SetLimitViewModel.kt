@@ -10,6 +10,8 @@ import com.septaalfauzan.meotime.domain.limit.MAX_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.limit.MIN_LIMIT_MINUTES
 import com.septaalfauzan.meotime.domain.limit.clampLimitMinutes
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,15 +109,15 @@ internal fun presetFor(value: Int): Int? = LIMIT_PRESETS.firstOrNull { it == cla
  * [minutes] is clamped rather than trusted, so this can never render a number the state does not
  * hold.
  */
-internal fun formatLimitMinutes(minutes: Int): String {
+internal fun formatLimitMinutes(minutes: Int, strings: AppStrings = englishStrings): String {
     val total = clampLimitMinutes(minutes)
     val hours = total / 60
     val rest = total % 60
-    val hourLabel = if (hours == 1) "hour" else "hours"
+    val hourLabel = if (hours == 1) strings.hourSingular else strings.hourPlural
     return when {
-        hours == 0 -> "$rest min"
+        hours == 0 -> "$rest ${strings.minSuffix}"
         rest == 0 -> "$hours $hourLabel"
-        else -> "$hours $hourLabel $rest min"
+        else -> "$hours $hourLabel $rest ${strings.minSuffix}"
     }
 }
 

@@ -113,6 +113,10 @@ class FakeRepository : ScreenTimeRepository {
         apps.update { list -> list.map { if (it.packageName == packageName) it.copy(enabled = enabled) else it } }
     }
 
+    fun setAppOverlayEnabledBlocking(packageName: String, enabled: Boolean) {
+        apps.update { list -> list.map { if (it.packageName == packageName) it.copy(overlayEnabled = enabled) else it } }
+    }
+
     fun updateDailyLimitBlocking(packageName: String, dailyLimitMinutes: Int) {
         apps.update { list ->
             list.map {
@@ -170,6 +174,10 @@ class FakeRepository : ScreenTimeRepository {
                 if (it.packageName == packageName) it.copy(enabled = enabled) else it
             }
         }
+    }
+
+    override suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) {
+        setAppOverlayEnabledBlocking(packageName, enabled)
     }
     override suspend fun removeMonitoredApp(packageName: String) {
         apps.update { list -> list.filterNot { it.packageName == packageName } }

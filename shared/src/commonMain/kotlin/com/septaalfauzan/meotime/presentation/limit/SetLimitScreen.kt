@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -116,6 +117,7 @@ private fun SetLimitEditor(
     onSave: () -> Unit,
     onBackToApps: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val editing = !state.saving
     var hours by remember {
@@ -134,7 +136,7 @@ private fun SetLimitEditor(
             .verticalScroll(rememberScrollState()),
     ) {
         Text(
-            if (state.alreadyMonitored) "Change daily limit" else "Set daily limit",
+            if (state.alreadyMonitored) strings.changeDailyLimit else strings.setDailyLimit,
             style = MaterialTheme.typography.titleLarge,
         )
         Text(state.appName, style = MaterialTheme.typography.titleMedium)
@@ -152,7 +154,7 @@ private fun SetLimitEditor(
             WheelColumn(
                 count = 24,
                 selected = hours,
-                label = "Hours",
+                label = strings.hours,
                 onSelect = { hour ->
                     hours = hour
                     onSetMinutes(hour * 60 + minutes)
@@ -163,7 +165,7 @@ private fun SetLimitEditor(
             WheelColumn(
                 count = 60,
                 selected = minutes,
-                label = "Minutes",
+                label = strings.minutes,
                 onSelect = { minute ->
                     minutes = minute
                     onSetMinutes(hours * 60 + minute)
@@ -173,7 +175,7 @@ private fun SetLimitEditor(
         }
         Spacer(Modifier.height(spacing.xs))
         Text(
-            "${formatLimitMinutes(state.minutes)} per day",
+            "${formatLimitMinutes(state.minutes, strings)} ${strings.perDay}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -181,7 +183,8 @@ private fun SetLimitEditor(
         )
         Text(
             // The non-colour carrier of "which of these am I on", for the chips below.
-            presetFor(state.minutes)?.let { "Preset: ${formatLimitMinutes(it)}" } ?: "Custom limit",
+            presetFor(state.minutes)?.let { strings.presetLabel(formatLimitMinutes(it, strings)) }
+                ?: strings.customLimit,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -205,7 +208,7 @@ private fun SetLimitEditor(
                     enabled = editing,
                     contentPadding = MeotimeTokens.controls.textButtonContentPadding,
                 ) {
-                    Text(formatLimitMinutes(preset))
+                    Text(formatLimitMinutes(preset, strings))
                 }
             }
         }
@@ -213,18 +216,19 @@ private fun SetLimitEditor(
 
         if (state.alreadyMonitored) {
             SetLimitNotice(
-                label = "Already monitored",
-                message = "${state.appName} is on your list. Saving will change its limit to " +
-                        "${formatLimitMinutes(state.minutes)} a day.",
+                label = strings.alreadyMonitored,
+                message = strings.alreadyMonitoredDailyBody(
+                    state.appName,
+                    formatLimitMinutes(state.minutes, strings),
+                ),
             )
             Spacer(Modifier.height(spacing.sm))
         }
         when {
             state.saveConflict -> {
                 SetLimitNotice(
-                    label = "Not saved",
-                    message = "${state.appName} was added to your list somewhere else, so Meotime left its " +
-                            "limit alone. Go to your apps to change it from there.",
+                    label = strings.notSaved,
+                    message = strings.saveConflictDailyBody(state.appName),
                 )
                 Spacer(Modifier.height(spacing.sm))
                 MeotimeOutlinedButton(
@@ -233,14 +237,14 @@ private fun SetLimitEditor(
                     onClick = onBackToApps,
                     contentPadding = MeotimeTokens.controls.textButtonContentPadding,
                 ) {
-                    Text("Back to my apps")
+                    Text(strings.backToMyApps)
                 }
             }
 
             state.saveFailed -> {
                 SetLimitNotice(
-                    label = "Not saved",
-                    message = "Meotime couldn't save this limit. Nothing was changed — try again.",
+                    label = strings.notSaved,
+                    message = strings.couldntSaveLimitBody,
                 )
                 Spacer(Modifier.height(spacing.sm))
             }
@@ -253,7 +257,7 @@ private fun SetLimitEditor(
         ) {
             // The label is the in-flight signal: the button is disabled *and* says what is
             // happening, so a second tap is refused and the wait is not silent.
-            Text(if (state.saving) "Saving…" else "Save")
+            Text(if (state.saving) strings.saving else strings.save)
         }
     }
 }
@@ -287,6 +291,7 @@ internal fun SetLimitNotice(label: String, message: String) {
  */
 @Composable
 internal fun SetLimitMissingArgument(onClose: () -> Unit) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Column(
         modifier = Modifier
@@ -294,22 +299,23 @@ internal fun SetLimitMissingArgument(onClose: () -> Unit) {
             .padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Couldn't open this app", style = MaterialTheme.typography.titleMedium)
+        Text(strings.couldntOpenThisApp, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(spacing.xs))
         Text(
-            "Meotime doesn't know which app this limit is for. Go back and pick it from your apps.",
+            strings.couldntOpenLimitAppBody,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(spacing.md))
         MeotimeOutlinedButton(onClick = onClose) {
-            Text("Go back")
+            Text(strings.goBack)
         }
     }
 }
 
 @Composable
 internal fun SetLimitReadError(onRetry: () -> Unit) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Column(
         modifier = Modifier
@@ -317,18 +323,18 @@ internal fun SetLimitReadError(onRetry: () -> Unit) {
             .padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Couldn't read this app", style = MaterialTheme.typography.titleMedium)
+        Text(strings.couldntReadThisApp, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(spacing.xs))
         Text(
             // Names no app on purpose: the error state is a full reset, so there is no label to
             // print, and inventing one would be a guess about which app failed.
-            "Meotime couldn't look up this app before setting a limit. Try again.",
+            strings.couldntReadLimitAppBody,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(spacing.md))
         MeotimeOutlinedButton(onClick = onRetry) {
-            Text("Try again")
+            Text(strings.tryAgain)
         }
     }
 }
@@ -340,6 +346,7 @@ internal fun SetLimitReadError(onRetry: () -> Unit) {
  */
 @Composable
 internal fun SetLimitSkeleton() {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val transition = rememberInfiniteTransition(label = "set-limit-skeleton")
     val alpha by transition.animateFloat(
@@ -355,7 +362,7 @@ internal fun SetLimitSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "Loading app" },
+            .semantics(mergeDescendants = true) { contentDescription = strings.loadingApp },
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         SkeletonBar(widthFraction = 0.6f, height = 20.dp, alpha = alpha)

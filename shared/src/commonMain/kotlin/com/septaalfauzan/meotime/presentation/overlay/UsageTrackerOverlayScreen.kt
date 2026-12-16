@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.septaalfauzan.meotime.monitoring.TrackerFrame
 import com.septaalfauzan.meotime.presentation.format.formatOverlayDuration
 import com.septaalfauzan.meotime.presentation.format.formatShortDuration
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MonochromeTheme
 
 /**
@@ -54,16 +55,24 @@ fun UsageTrackerOverlayScreen(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pillDescription =
-        "${frame.appName}, ${frame.usageSeconds} seconds of ${frame.limitSeconds}, " +
-                "${frame.percent}% of daily limit used. " +
-                (if (frame.expanded) "Tap to collapse." else "Tap to expand.")
+    val strings = LocalAppStrings.current
+    val pillDescription = strings.trackerPillDescription(
+        frame.appName,
+        frame.usageSeconds,
+        frame.limitSeconds,
+        frame.percent,
+        frame.expanded,
+    )
+    val expandedHeight = 110.dp
+    val compactHeight = 48.dp
+    val expandedWidth = 358.dp
+    val compactWidth = 250.dp
 
     Box(
         modifier = modifier
             .size(
-                width = if (frame.expanded) 358.dp else 250.dp,
-                height = if (frame.expanded) 110.dp else 40.dp,
+                width = if (frame.expanded) expandedWidth else compactWidth,
+                height = if (frame.expanded) expandedHeight else compactHeight,
             )
             .clip(RoundedCornerShape(if (frame.expanded) 36.dp else 20.dp))
             .clickable(onClick = onTap)
@@ -73,8 +82,8 @@ fun UsageTrackerOverlayScreen(
         Box(
             modifier = Modifier
                 .size(
-                    width = if (frame.expanded) 358.dp else 250.dp,
-                    height = if (frame.expanded) 110.dp else 40.dp,
+                    width = if (frame.expanded) expandedWidth else compactWidth,
+                    height = if (frame.expanded) expandedHeight else compactHeight,
                 )
                 .clip(RoundedCornerShape(if (frame.expanded) 36.dp else 20.dp))
                 .background(TrackerOverlayPalette.Pill),
@@ -86,11 +95,14 @@ fun UsageTrackerOverlayScreen(
 
 @Composable
 private fun ExpandedContent(frame: TrackerFrame, appIcon: ImageBitmap?) {
+    val strings = LocalAppStrings.current
     val headline = if (frame.nearLimit) {
-        "${formatOverlayDuration(frame.usageSeconds)} " +
-                "${formatOverlayDuration(frame.limitSeconds - frame.usageSeconds)} left"
+        "${formatOverlayDuration(frame.usageSeconds, strings)} " +
+            "${formatOverlayDuration(frame.limitSeconds - frame.usageSeconds, strings)} " +
+            strings.leftSuffix
     } else {
-        "${formatOverlayDuration(frame.usageSeconds)} of ${formatOverlayDuration(frame.limitSeconds)}"
+        "${formatOverlayDuration(frame.usageSeconds, strings)} ${strings.ofConnector} " +
+            formatOverlayDuration(frame.limitSeconds, strings)
     }
 
     Row(
@@ -103,7 +115,7 @@ private fun ExpandedContent(frame: TrackerFrame, appIcon: ImageBitmap?) {
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "${frame.appName} \u00B7 screen time today",
+                text = strings.screenTimeTodayLabel(frame.appName),
                 fontSize = 12.sp,
                 color = TrackerOverlayPalette.SecondaryText,
                 maxLines = 1,
@@ -127,6 +139,7 @@ private fun ExpandedContent(frame: TrackerFrame, appIcon: ImageBitmap?) {
 
 @Composable
 private fun CompactContent(frame: TrackerFrame, appIcon: ImageBitmap?) {
+    val strings = LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -136,7 +149,7 @@ private fun CompactContent(frame: TrackerFrame, appIcon: ImageBitmap?) {
         AppIcon(appIcon = appIcon, size = 24.dp)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = formatShortDuration(frame.usageSeconds),
+            text = formatShortDuration(frame.usageSeconds, strings),
             modifier = Modifier.weight(1f),
             fontSize = 14.sp,
             fontWeight = FontWeight.W500,
@@ -186,7 +199,8 @@ private fun TrackerRing(
     expanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val label = "$percent% of daily limit used"
+    val strings = LocalAppStrings.current
+    val label = strings.percentOfDailyLimitUsed(percent)
     Box(
         modifier = modifier
             .size(if (expanded) 52.dp else 28.dp)

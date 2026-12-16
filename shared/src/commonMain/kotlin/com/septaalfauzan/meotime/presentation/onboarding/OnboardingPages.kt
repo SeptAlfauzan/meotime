@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTextButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -41,10 +42,11 @@ import org.jetbrains.compose.resources.painterResource
 
 @Composable
 internal fun WelcomePage(modifier: Modifier = Modifier) {
+    val strings = LocalAppStrings.current
     OnboardingPageLayout(
         illustration = Res.drawable.onboarding_welcome,
-        title = "MeoTime",
-        body = "Manage your screen time for your better life.",
+        title = strings.welcomeTitle,
+        body = strings.welcomeBody,
         modifier = modifier,
     )
 }
@@ -58,28 +60,29 @@ internal fun PermissionsPage(
     onCheckPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     OnboardingPageLayout(
         illustration = Res.drawable.onboarding_permissions,
-        title = "Permission is required",
-        body = "We need some permissions to track your screen time.",
+        title = strings.permissionRequiredTitle,
+        body = strings.permissionRequiredBody,
         modifier = modifier,
     ) {
         Spacer(Modifier.height(MeotimeTokens.spacing.lg))
         PermissionRow(
-            title = "Usage Access",
-            detail = "Measure how long you use apps.",
+            title = strings.usageAccessTitle,
+            detail = strings.usageAccessDetail,
             granted = state.permissionStatus.usageAccess,
             onClick = onRequestUsageAccess,
         )
         PermissionRow(
-            title = "Display over other apps",
-            detail = "Show the reminder when you reach a limit.",
+            title = strings.displayOverOtherAppsTitle,
+            detail = strings.displayOverOtherAppsDetail,
             granted = state.permissionStatus.overlay,
             onClick = onRequestOverlay,
         )
         PermissionRow(
-            title = "Notifications",
-            detail = "Show the reminder while Meotime is not open.",
+            title = strings.notificationsTitle,
+            detail = strings.notificationsDetail,
             granted = state.permissionStatus.notification,
             onClick = onRequestNotification,
         )
@@ -88,12 +91,12 @@ internal fun PermissionsPage(
             onClick = onCheckPermissions,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Check permissions")
+            Text(strings.checkPermissions)
         }
         if (!state.permissionStatus.allGranted) {
             Spacer(Modifier.height(MeotimeTokens.spacing.sm))
             Text(
-                text = "Grant all permissions to continue.",
+                text = strings.grantAllPermissionsToContinue,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -108,17 +111,18 @@ internal fun ReadyPage(
     state: OnboardingUiState,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     OnboardingPageLayout(
         illustration = Res.drawable.onboarding_ready,
-        title = "All set",
-        body = "Permission is granted. Let's make the most of MeoTime.",
+        title = strings.allSetTitle,
+        body = strings.allSetBody,
         modifier = modifier,
     ) {
         if (state.saveFailed) {
             Spacer(Modifier.height(MeotimeTokens.spacing.lg))
             OnboardingNotice(
-                label = "Not saved",
-                message = "Meotime couldn't finish setting up. Nothing was changed — try again.",
+                label = strings.onboardingNotSaved,
+                message = strings.onboardingCouldntFinishSetup,
             )
         }
     }
@@ -182,9 +186,10 @@ internal fun OnboardingPageIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     Row(
         modifier = modifier.semantics {
-            contentDescription = "Page ${currentPage + 1} of $pageCount"
+            contentDescription = strings.pageOf(currentPage + 1, pageCount)
         },
         horizontalArrangement = Arrangement.spacedBy(MeotimeTokens.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -228,6 +233,7 @@ private fun PermissionRow(
     granted: Boolean,
     onClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -245,20 +251,20 @@ private fun PermissionRow(
         Spacer(Modifier.width(MeotimeTokens.spacing.sm))
         if (granted) {
             Text(
-                text = "\u2713 Granted",
+                text = strings.granted,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.semantics {
-                    contentDescription = "$title granted"
+                    contentDescription = strings.grantedContentDescription(title)
                 },
             )
         } else {
             MeotimeOutlinedButton(
                 onClick = onClick,
                 modifier = Modifier.semantics {
-                    contentDescription = "Grant $title"
+                    contentDescription = strings.grantContentDescription(title)
                 },
             ) {
-                Text("Grant")
+                Text(strings.grant)
             }
         }
     }

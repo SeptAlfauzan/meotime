@@ -9,6 +9,8 @@ import com.septaalfauzan.meotime.domain.limit.effectiveLimitMinutes
 import com.septaalfauzan.meotime.domain.model.HourlyUsagePoint
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
 import com.septaalfauzan.meotime.domain.useCase.MeotimeUseCases
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.englishStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -142,15 +144,18 @@ internal fun dashboardRow(app: MonitoredApp, today: LocalDate): DashboardAppRow 
  * sub-minute remainder floor to zero — a state that was unreachable while usage was whole minutes,
  * because zero then implied the limit had been reached and the reached branch answered instead.
  */
-internal fun appStatusLabel(row: DashboardAppRow): String = when {
-    row.noLimitToday -> "No limit today"
-    row.limitReached -> "Limit reached"
-    row.paused -> "Monitoring paused"
+internal fun appStatusLabel(
+    row: DashboardAppRow,
+    strings: AppStrings = englishStrings,
+): String = when {
+    row.noLimitToday -> strings.noLimitToday
+    row.limitReached -> strings.limitReached
+    row.paused -> strings.monitoringPaused
     // Under the limit with less than a minute left. "0 minutes remaining" is not a thing anyone
     // has ever said, and rounding the row up would claim a minute the user does not have.
-    row.remainingMinutes == 0L -> "Less than a minute remaining"
-    row.remainingMinutes == 1L -> "1 minute remaining"
-    else -> "${row.remainingMinutes} minutes remaining"
+    row.remainingMinutes == 0L -> strings.lessThanMinuteRemaining
+    row.remainingMinutes == 1L -> strings.oneMinuteRemaining
+    else -> strings.minutesRemaining(row.remainingMinutes)
 }
 
 /**

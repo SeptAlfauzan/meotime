@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.septaalfauzan.meotime.domain.model.WeeklyLimits
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -96,14 +96,15 @@ fun TimePickerScreen(
     val state by viewModel.state.collectAsState()
     val picker = state.picker ?: return
     val spacing = MeotimeTokens.spacing
+    val strings = LocalAppStrings.current
     val title = when (picker) {
-        is PickerTarget.Day -> with(WeeklyLimits) { picker.day.displayName() }
-        PickerTarget.AllDays -> "All days"
+        is PickerTarget.Day -> dayDisplayName(picker.day, strings)
+        PickerTarget.AllDays -> strings.allDays
     }
     val subtitle = if (picker is PickerTarget.Day) {
-        "${state.appName} · daily limit for this day"
+        strings.dailyLimitForThisDay(state.appName)
     } else {
-        "${state.appName} · same daily limit for every day"
+        strings.sameDailyLimitForEveryDay(state.appName)
     }
     val hours = (state.pickerMinutes / 60).coerceIn(0, 23)
     val minutes = state.pickerMinutes % 60
@@ -116,7 +117,7 @@ fun TimePickerScreen(
                 onClick = onBack,
                 contentPadding = MeotimeTokens.controls.textButtonContentPadding,
             ) {
-                Text("Back")
+                Text(strings.back)
             }
             Spacer(Modifier.width(spacing.sm))
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -133,7 +134,7 @@ fun TimePickerScreen(
             WheelColumn(
                 count = 24,
                 selected = hours,
-                label = "Hours",
+                label = strings.hours,
                 onSelect = { hour -> viewModel.setPickerMinutes(hour * 60 + minutes) },
                 modifier = Modifier.weight(1f),
             )
@@ -141,28 +142,28 @@ fun TimePickerScreen(
             WheelColumn(
                 count = 60,
                 selected = minutes,
-                label = "Minutes",
+                label = strings.minutes,
                 onSelect = { minute -> viewModel.setPickerMinutes((state.pickerMinutes / 60) * 60 + minute) },
                 modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(spacing.md))
-        Text("Preset time")
+        Text(strings.presetTime)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            TimePreset("30 min") { viewModel.setPickerMinutes(30) }
-            TimePreset("1 hr") { viewModel.setPickerMinutes(60) }
-            TimePreset("2 hr") { viewModel.setPickerMinutes(120) }
+            TimePreset(strings.presetThirtyMinutes) { viewModel.setPickerMinutes(30) }
+            TimePreset(strings.presetOneHour) { viewModel.setPickerMinutes(60) }
+            TimePreset(strings.presetTwoHours) { viewModel.setPickerMinutes(120) }
         }
         Spacer(Modifier.height(spacing.lg))
         MeotimeButton(
             onClick = viewModel::confirmPicker,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Save")
+            Text(strings.save)
         }
         Spacer(Modifier.height(spacing.sm))
         MeotimeOutlinedButton(
@@ -171,7 +172,11 @@ fun TimePickerScreen(
             contentPadding = MeotimeTokens.controls.textButtonContentPadding,
         ) {
             Text(
-                if (picker is PickerTarget.Day) "Remove limit for ${title}" else "Remove limits for all days",
+                if (picker is PickerTarget.Day) {
+                    strings.removeLimitFor(title)
+                } else {
+                    strings.removeLimitsForAllDays
+                },
             )
         }
     }

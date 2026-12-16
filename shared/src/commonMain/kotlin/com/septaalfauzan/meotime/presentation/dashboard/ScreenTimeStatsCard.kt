@@ -26,9 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.septaalfauzan.meotime.presentation.format.formatCardPeriodLabel
 import com.septaalfauzan.meotime.presentation.format.formatComparisonPercent
 import com.septaalfauzan.meotime.presentation.format.formatPeriodSubtitle
 import com.septaalfauzan.meotime.presentation.format.formatStatDuration
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
 import kotlinx.datetime.LocalDate
@@ -37,7 +40,6 @@ private val ChartHeight = 96.dp
 private val RangeBarWidth = 24.dp
 private val BarCornerRadius = 4.dp
 private val BarGap = 2.dp
-private val SingleDayLabels = listOf("12a", "4a", "8a", "12p", "4p", "8p")
 
 @Composable
 internal fun ScreenTimeStatsCard(
@@ -48,6 +50,7 @@ internal fun ScreenTimeStatsCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -60,10 +63,10 @@ internal fun ScreenTimeStatsCard(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("SCREEN TIME", style = MaterialTheme.typography.labelSmall)
+                Text(strings.screenTime, style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    stats?.periodLabel ?: "",
+                    stats?.let { formatCardPeriodLabel(it.filter, it.period, strings) } ?: "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -71,38 +74,42 @@ internal fun ScreenTimeStatsCard(
 
             when {
                 loading -> StatsCardSkeleton()
-                error || stats == null -> StatsCardError(onRetry)
-                else -> StatsCardContent(stats, today ?: stats.period.start)
+                error || stats == null -> StatsCardError(onRetry, strings)
+                else -> StatsCardContent(stats, today ?: stats.period.start, strings)
             }
         }
     }
 }
 
 @Composable
-private fun StatsCardContent(stats: ScreenTimeStats, today: LocalDate) {
+private fun StatsCardContent(stats: ScreenTimeStats, today: LocalDate, strings: AppStrings) {
     val spacing = MeotimeTokens.spacing
-    Text(stats.eyebrow, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        statsEyebrow(stats.filter, strings),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(formatStatDuration(stats.primarySeconds), style = MaterialTheme.typography.headlineMedium)
+        Text(formatStatDuration(stats.primarySeconds, strings), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.weight(1f))
         ComparisonPill(stats)
     }
     Text(
-        "${stats.comparisonLabel} · ${formatPeriodSubtitle(stats.filter, today)}",
+        "${statsComparisonLabel(stats.filter, strings)} · ${formatPeriodSubtitle(stats.filter, today, strings)}",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    UsageBarChart(stats)
+    UsageBarChart(stats, strings)
     if (stats.totalSeconds == 0L) {
         Text(
-            "No usage recorded in this period",
+            strings.noUsageRecordedThisPeriod,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    SliceLegend(stats.slices)
+    SliceLegend(stats.slices, strings)
     Spacer(Modifier.height(spacing.xxs))
 }
 
@@ -128,7 +135,7 @@ private fun ComparisonPill(stats: ScreenTimeStats) {
 }
 
 @Composable
-private fun UsageBarChart(stats: ScreenTimeStats) {
+private fun UsageBarChart(stats: ScreenTimeStats, strings: AppStrings) {
     val columns = stats.columns
     if (columns.isEmpty()) return
     val maxTotal = columns.maxOfOrNull { column -> column.segments.sumOf { it.seconds } } ?: 0L
@@ -161,7 +168,7 @@ private fun UsageBarChart(stats: ScreenTimeStats) {
                 BarColumn(
                     column = column,
                     maxTotal = maxTotal,
-                    label = SingleDayLabels.getOrElse(index) { column.date.day.toString() },
+                    label = strings.hourLabels.getOrElse(index) { column.date.day.toString() },
                     modifier = Modifier.width(RangeBarWidth),
                 )
             }
@@ -220,14 +227,18 @@ private fun BarColumn(
 }
 
 @Composable
-private fun SliceLegend(slices: List<ScreenTimeSlice>) {
+private fun SliceLegend(slices: List<ScreenTimeSlice>, strings: AppStrings) {
     Column(verticalArrangement = Arrangement.spacedBy(MeotimeTokens.spacing.xs)) {
         slices.forEach { slice ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(slice.color, CircleShape))
                 Spacer(Modifier.width(MeotimeTokens.spacing.sm))
-                Text(slice.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                Text(formatStatDuration(slice.usageSeconds), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (slice.packageName == null) strings.others else slice.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(formatStatDuration(slice.usageSeconds, strings), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -243,16 +254,16 @@ private fun StatsCardSkeleton() {
 }
 
 @Composable
-private fun StatsCardError(onRetry: () -> Unit) {
+private fun StatsCardError(onRetry: () -> Unit, strings: AppStrings) {
     Column(verticalArrangement = Arrangement.spacedBy(MeotimeTokens.spacing.xs)) {
-        Text("Couldn't load screen time", style = MaterialTheme.typography.titleSmall)
+        Text(strings.couldntLoadScreenTime, style = MaterialTheme.typography.titleSmall)
         Text(
-            "Your usage is safe. Try reading it again.",
+            strings.statsErrorBody,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         MeotimeOutlinedButton(onClick = onRetry) {
-            Text("Try again")
+            Text(strings.tryAgain)
         }
     }
 }

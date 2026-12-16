@@ -6,6 +6,7 @@ import com.septaalfauzan.meotime.domain.model.DailyUsagePoint
 import com.septaalfauzan.meotime.domain.model.HourlyUsagePoint
 import com.septaalfauzan.meotime.domain.model.MonitoredApp
 import com.septaalfauzan.meotime.domain.model.WeeklyLimits
+import com.septaalfauzan.meotime.presentation.settings.TrackerDesign
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -21,6 +22,20 @@ class MeotimeUseCases(
 
     fun observeOnboardingComplete(): Flow<Boolean> =
         repository.observeSyncValue("onboardingComplete").map { it == "true" }
+
+    fun observeAppLanguage(): Flow<String> =
+        repository.observeSyncValue("appLanguage").map { it ?: "en" }
+
+    suspend fun setAppLanguage(code: String) {
+        repository.putSyncValue("appLanguage", code)
+    }
+
+    fun observeTrackerDesign(): Flow<TrackerDesign> =
+        repository.observeSyncValue("trackerDesign").map { TrackerDesign.fromCode(it) }
+
+    suspend fun setTrackerDesign(design: TrackerDesign) {
+        repository.putSyncValue("trackerDesign", design.code)
+    }
 
     suspend fun addMonitoredApp(
         packageName: String,
@@ -42,6 +57,9 @@ class MeotimeUseCases(
 
     suspend fun setMonitoringEnabled(packageName: String, enabled: Boolean) =
         repository.setMonitoringEnabled(packageName, enabled)
+
+    suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) =
+        repository.setAppOverlayEnabled(packageName, enabled)
 
     suspend fun removeMonitoredApp(packageName: String) =
         repository.removeMonitoredApp(packageName)

@@ -21,3 +21,9 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         MIGRATION_3_4_SQL.forEach { connection.execSQL(it) }
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(connection: SQLiteConnection) {
+        MIGRATION_4_5_SQL.forEach { connection.execSQL(it) }
+    }
+}

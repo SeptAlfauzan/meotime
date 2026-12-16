@@ -91,3 +91,13 @@ internal val MIGRATION_3_4_SQL: List<String> = listOf(
         `sundayLimitMinutes` = `dailyLimitMinutes`
     """.trimIndent(),
 )
+
+/**
+ * v4 -> v5: per-app usage-overlay toggle.
+ *
+ * `overlayEnabled` defaults to 1 so existing monitored apps keep showing the usage-tracker pill
+ * (same as before this column existed). No backfill beyond the column default is needed.
+ */
+internal val MIGRATION_4_5_SQL: List<String> = listOf(
+    "ALTER TABLE `monitored_apps` ADD COLUMN `overlayEnabled` INTEGER NOT NULL DEFAULT 1",
+)

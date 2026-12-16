@@ -64,10 +64,16 @@ private class FlakyReadRepository(private val delegate: ScreenTimeRepository) : 
 private class ThrowingWriteRepository(private val delegate: ScreenTimeRepository) : ScreenTimeRepository by delegate {
     var failToggle = true
     var failRemove = true
+    var failOverlay = true
 
     override suspend fun setMonitoringEnabled(packageName: String, enabled: Boolean) {
         if (failToggle) throw IllegalStateException("disk full")
         delegate.setMonitoringEnabled(packageName, enabled)
+    }
+
+    override suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) {
+        if (failOverlay) throw IllegalStateException("disk full")
+        delegate.setAppOverlayEnabled(packageName, enabled)
     }
 
     override suspend fun removeMonitoredApp(packageName: String) {
@@ -83,6 +89,7 @@ private class ThrowingWriteRepository(private val delegate: ScreenTimeRepository
  */
 private class IgnoredWriteRepository(private val delegate: ScreenTimeRepository) : ScreenTimeRepository by delegate {
     override suspend fun setMonitoringEnabled(packageName: String, enabled: Boolean) = Unit
+    override suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean) = Unit
     override suspend fun removeMonitoredApp(packageName: String) = Unit
 }
 
@@ -691,5 +698,50 @@ class AppSettingsViewModelTest {
         assertNotNull(state.today)
         assertEquals(0, state.limitMinutes)
         assertTrue(state.noLimitToday)
+    }
+
+    // ---------------------------------------------------------------- usage overlay
+
+    @Test
+    fun loadsOverlayEnabledDefaultTrue() = runTest {
+        monitor()
+
+        val state = newViewModel().state.value
+
+        assertTrue(assertNotNull(state.app).overlayEnabled)
+        assertFalse(state.updatingOverlay)
+        assertFalse(state.overlayUpdateFailed)
+    }
+
+    @Test
+    fun togglingOverlayOffUpdatesAfterVerifiedRead() = runTest {
+        monitor()
+        val viewModel = newViewModel()
+        assertTrue(assertNotNull(viewModel.state.value.app).overlayEnabled)
+
+        viewModel.setOverlayEnabled(false)
+
+        val state = viewModel.state.value
+        assertFalse(assertNotNull(state.app).overlayEnabled)
+        assertFalse(state.updatingOverlay)
+        assertFalse(state.overlayUpdateFailed)
+        assertNull(state.requestedOverlayEnabled)
+        assertFalse(assertNotNull(repository.getMonitoredApp(PACKAGE)).overlayEnabled)
+    }
+
+    @Test
+    fun failedOverlayWriteLeavesOverlayEnabledUnchangedAndReportsFailure() = runTest {
+        monitor()
+        val flaky = ThrowingWriteRepository(repository)
+        val viewModel = newViewModel(repository = flaky)
+
+        viewModel.setOverlayEnabled(false)
+
+        val state = viewModel.state.value
+        assertTrue(state.overlayUpdateFailed)
+        assertFalse(state.updatingOverlay)
+        assertEquals(false, state.requestedOverlayEnabled)
+        assertTrue(assertNotNull(state.app).overlayEnabled)
+        assertTrue(assertNotNull(repository.getMonitoredApp(PACKAGE)).overlayEnabled)
     }
 }

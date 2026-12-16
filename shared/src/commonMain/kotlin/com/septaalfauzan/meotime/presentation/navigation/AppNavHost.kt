@@ -26,6 +26,8 @@ import com.septaalfauzan.meotime.presentation.limit.WeeklyLimitScreen
 import com.septaalfauzan.meotime.presentation.limit.WeeklyLimitViewModel
 import com.septaalfauzan.meotime.presentation.onboarding.OnboardingScreen
 import com.septaalfauzan.meotime.presentation.onboarding.OnboardingViewModel
+import com.septaalfauzan.meotime.presentation.settings.SettingsScreen
+import com.septaalfauzan.meotime.presentation.settings.SettingsViewModel
 import kotlinx.coroutines.flow.catch
 
 /**
@@ -37,6 +39,7 @@ object Routes {
     const val ONBOARDING = "onboarding"
     const val DASHBOARD = "dashboard"
     const val ADD_APP = "addapp"
+    const val SETTINGS = "settings"
     const val LIMIT = "limit/{packageName}"
     const val APP_SETTINGS = "appsettings/{packageName}"
 
@@ -126,6 +129,23 @@ fun AppNavHost(
                 // idempotent, and the destination is the one the overlay's deep link also pushes, so
                 // a double tap must not leave two `appsettings/{pkg}` entries stacked.
                 onOpenApp = { navController.navigate(Routes.appSettings(it)) { launchSingleTop = true } },
+                // Settings is a leaf that the dashboard owns: a double tap must not stack two
+                // copies, and Back returns to the dashboard that sent the user here.
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+            )
+        }
+        composable(Routes.SETTINGS) {
+            val vm: SettingsViewModel = viewModel {
+                SettingsViewModel(useCases = deps.useCases)
+            }
+            SettingsScreen(
+                viewModel = vm,
+                // The destination is only reachable from the dashboard, so a pop always succeeds;
+                // the fallback keeps Back alive if the route is ever made a start destination (for
+                // example by a future deep link) instead of silently doing nothing.
+                onBack = {
+                    if (!navController.popBackStack()) navController.landOnDashboard()
+                },
             )
         }
         composable(Routes.ADD_APP) {

@@ -17,6 +17,7 @@ interface ScreenTimeRepository {
     suspend fun updateDailyLimit(packageName: String, dailyLimitMinutes: Int)
     suspend fun updateWeeklyLimits(packageName: String, weeklyLimits: WeeklyLimits)
     suspend fun setMonitoringEnabled(packageName: String, enabled: Boolean)
+    suspend fun setAppOverlayEnabled(packageName: String, enabled: Boolean)
     suspend fun removeMonitoredApp(packageName: String)
     suspend fun recordUsageSeconds(packageName: String, deltaSeconds: Long, date: String)
     suspend fun recordUsageSession(

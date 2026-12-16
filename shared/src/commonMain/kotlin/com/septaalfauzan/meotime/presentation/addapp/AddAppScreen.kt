@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.septaalfauzan.meotime.domain.InstalledApp
+import com.septaalfauzan.meotime.presentation.i18n.LocalAppStrings
 import com.septaalfauzan.meotime.presentation.theme.MeotimeButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeOutlinedButton
 import com.septaalfauzan.meotime.presentation.theme.MeotimeTokens
@@ -68,14 +69,15 @@ fun AddAppScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
 
     Column(
         modifier = modifier.fillMaxSize(),
     ) {
-        Text("Add an app", style = MaterialTheme.typography.titleLarge)
+        Text(strings.addAnAppTitle, style = MaterialTheme.typography.titleLarge)
         Text(
-            "Pick an app to monitor. Meotime counts how long you use it each day.",
+            strings.addAppSubtitle,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -85,7 +87,7 @@ fun AddAppScreen(
             value = state.query,
             onValueChange = viewModel::updateQuery,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search apps") },
+            label = { Text(strings.searchApps) },
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
         )
@@ -115,7 +117,7 @@ fun AddAppScreen(
             enabled = state.canConfirm,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Continue")
+            Text(strings.continueLabel)
         }
     }
 }
@@ -163,6 +165,7 @@ private fun AddAppRow(
     icon: androidx.compose.ui.graphics.ImageBitmap?,
     onClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Row(
         modifier = Modifier
@@ -204,7 +207,7 @@ private fun AddAppRow(
             )
         }
         if (selected) {
-            Text("Selected", style = MaterialTheme.typography.labelMedium)
+            Text(strings.selected, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -218,6 +221,7 @@ private fun AddAppRow(
  */
 @Composable
 private fun AddAppSkeleton(modifier: Modifier = Modifier) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val transition = rememberInfiniteTransition(label = "add-app-skeleton")
     val alpha by transition.animateFloat(
@@ -233,7 +237,7 @@ private fun AddAppSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "Loading installed apps" },
+            .semantics(mergeDescendants = true) { contentDescription = strings.loadingInstalledApps },
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         repeat(4) {
@@ -280,6 +284,7 @@ private fun AddAppEmpty(
     hasPlatformApps: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     val searching = query.isNotBlank()
 
@@ -291,30 +296,30 @@ private fun AddAppEmpty(
     ) {
         when {
             searching -> {
-                Text("No apps match \"$query\"", style = MaterialTheme.typography.titleMedium)
+                Text(strings.noAppsMatch(query), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(spacing.xs))
                 Text(
-                    "Check the spelling, or clear the search to see every app you can monitor.",
+                    strings.tryDifferentName,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )
             }
 
             !hasPlatformApps -> {
-                Text("No apps to monitor", style = MaterialTheme.typography.titleMedium)
+                Text(strings.noAppsToMonitor, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(spacing.xs))
                 Text(
-                    "Meotime couldn't find any apps on this device to count. Install one, then try again.",
+                    strings.noAppsToMonitorBody,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )
             }
 
             else -> {
-                Text("Nothing left to add", style = MaterialTheme.typography.titleMedium)
+                Text(strings.nothingLeftToAdd, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(spacing.xs))
                 Text(
-                    "Every app on this device is already monitored.",
+                    strings.nothingLeftToAddBody,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )
@@ -325,6 +330,7 @@ private fun AddAppEmpty(
 
 @Composable
 private fun AddAppError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val strings = LocalAppStrings.current
     val spacing = MeotimeTokens.spacing
     Column(
         modifier = modifier
@@ -332,19 +338,19 @@ private fun AddAppError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
             .padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Couldn't load your apps", style = MaterialTheme.typography.titleMedium)
+        Text(strings.couldntLoadApps, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(spacing.xs))
         Text(
             // Says what actually failed: the read that breaks here is the monitored-apps set, not the
             // limits. Reassuring the user about a read nobody made is the kind of copy that makes
             // an error look like a design.
-            "Meotime couldn't read which apps are already monitored. Try again.",
+            strings.couldntLoadInstalledAppsBody,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(spacing.md))
         MeotimeOutlinedButton(onClick = onRetry) {
-            Text("Try again")
+            Text(strings.tryAgain)
         }
     }
 }

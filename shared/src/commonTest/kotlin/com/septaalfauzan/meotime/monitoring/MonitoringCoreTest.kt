@@ -621,4 +621,39 @@ class MonitoringCoreTest {
         assertEquals(2, trackerDecisions.size, "one for Monday, one for the reopened Tuesday session")
         assertTrue(decisions.isEmpty())
     }
+
+    @Test
+    fun overlayDisabledAppSkipsTrackerDecisionButStillEnforcesLimit() = runTest {
+        val repo = repository()
+        repo.setAppOverlayEnabledBlocking(INSTAGRAM, false)
+        val seen = mutableListOf<SessionSnapshot?>()
+        val core = core(repo, onSessionChanged = { seen += it })
+
+        core.onForegroundChange(INSTAGRAM)
+
+        assertEquals(1, seen.size, "session still opens")
+        assertEquals(false, seen[0]!!.overlayEnabled)
+        assertTrue(trackerDecisions.isEmpty(), "per-app overlay off must suppress tracker pill")
+        assertNotNull(core.activeTick, "limit enforcement still ticks")
+
+        advanceTimeBy(1_800_000L)
+        runCurrent()
+        assertEquals(1, decisions.size, "limit blocker still fires")
+        assertEquals(1_800L, decisions[0].usageSeconds)
+
+        advanceTimeBy(60_000L)
+        core.onForegroundChange(LAUNCHER)
+        assertEquals(1_860L, repo.usage.value[INSTAGRAM], "usage still recorded after overlay decision suppressed")
+    }
+
+    @Test
+    fun overlayEnabledAppEmitsTrackerDecisionWithFlag() = runTest {
+        val repo = repository()
+        val core = core(repo)
+
+        core.onForegroundChange(INSTAGRAM)
+
+        val frame = trackerDecisions.single()
+        assertEquals(true, frame.overlayEnabled)
+    }
 }

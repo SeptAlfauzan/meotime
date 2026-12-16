@@ -20,14 +20,20 @@ import com.septaalfauzan.meotime.monitoring.NotificationController
 import com.septaalfauzan.meotime.monitoring.OverlayManager
 import com.septaalfauzan.meotime.monitoring.TrackerRenderer
 import com.septaalfauzan.meotime.monitoring.UsageTrackerController
+import com.septaalfauzan.meotime.monitoring.UsageTrackerGate
 import com.septaalfauzan.meotime.permission.PermissionActions
 import com.septaalfauzan.meotime.permission.PermissionChecks
 import com.septaalfauzan.meotime.presentation.DeepLinkRequest
 import com.septaalfauzan.meotime.presentation.MeotimeAppDependencies
+import com.septaalfauzan.meotime.presentation.i18n.AppLanguage
+import com.septaalfauzan.meotime.presentation.i18n.AppStrings
+
+import com.septaalfauzan.meotime.presentation.i18n.stringsFor
 import com.septaalfauzan.meotime.presentation.overlay.SleepingCatOverlayAnimation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
@@ -92,13 +98,16 @@ class AppContainer(private val context: Context) {
     internal var notificationPermissionHost: NotificationPermissionHost? = null
 
     /**
-     * Set by service teardown before the controller hide is posted. A foreground change already
-     * suspended in the repository can still resume after `core.detach()`; its tracker decision is
-     * dropped here instead of queuing an open behind the hide. `resumeTracking` re-opens the gate
-     * when the service starts again in the same process.
+     * Service-teardown gate for the tracker. Teardown sets the stop flag before the controller hide
+     * is posted. The limit blocker does not pass through this gate — it is enforcement.
      */
+    private val trackerGate = UsageTrackerGate { usageTrackerController.onSessionClosed() }
+
     @Volatile
-    private var trackerStopped = false
+    private var trackedPackage: String? = null
+
+    @Volatile
+    private var currentStrings: AppStrings = stringsFor(AppLanguage.EN)
 
     val coreMutex = Mutex()
 
@@ -124,14 +133,30 @@ class AppContainer(private val context: Context) {
             notificationController.onLimitCrossed()
         },
         onSessionChanged = { snapshot ->
-            if (snapshot == null) usageTrackerController.onSessionClosed()
+            if (snapshot == null) {
+                trackedPackage = null
+                usageTrackerController.onSessionClosed()
+            }
             notificationController.onSessionChanged(snapshot)
         },
-        onUsageTrackerDecision = { if (!trackerStopped) usageTrackerController.onSessionOpened(it) },
+        onUsageTrackerDecision = {
+            if (trackerGate.isEnabled() && it.overlayEnabled) {
+                trackedPackage = it.packageName
+                usageTrackerController.onSessionOpened(it)
+            }
+        },
     )
 
     init {
-        overlayManager = OverlayManager(context, appIconProvider, scope)
+        val useCases = MeotimeUseCases(repository, todayKey)
+        val appLanguageFlow = useCases.observeAppLanguage()
+        overlayManager = OverlayManager(
+            context,
+            appIconProvider,
+            scope,
+            appLanguageFlow,
+            trackerDesignFlow = useCases.observeTrackerDesign(),
+        )
         usageTrackerController = UsageTrackerController(
             renderer = TrackerRenderer { overlayManager.renderTracker(it) },
             clock = clock,
@@ -140,8 +165,8 @@ class AppContainer(private val context: Context) {
             // already queued by a core IO callback. Queue order then decides every render post.
             eventDispatcher = Dispatchers.Main,
             // Re-read on main when the open actually runs: an IO-side check can be stale after
-            // teardown posts its hide.
-            isEnabled = { !trackerStopped },
+            // teardown.
+            isEnabled = { trackerGate.isEnabled() },
         )
         overlayManager.onTrackerTap = { usageTrackerController.onPillTapped() }
         notifier = AndroidNotifier(context)
@@ -149,19 +174,38 @@ class AppContainer(private val context: Context) {
             notifier = notifier,
             clock = clock,
             scope = scope,
+            stringsProvider = { currentStrings },
         )
         scope.launch { SleepingCatOverlayAnimation.preload() }
+        // Keep app language current for Android-side surfaces outside Compose app tree
+        // (overlay windows and persistent notification).
+        scope.launch {
+            appLanguageFlow.collect { code ->
+                currentStrings = stringsFor(AppLanguage.fromCode(code))
+                notificationController.onStringsChanged()
+            }
+        }
+        scope.launch {
+            useCases.observeMonitoredApps().collect { apps ->
+                val tracked = trackedPackage ?: return@collect
+                val app = apps.firstOrNull { it.packageName == tracked }
+                if (app != null && !app.overlayEnabled) {
+                    trackedPackage = null
+                    usageTrackerController.onSessionClosed()
+                }
+            }
+        }
     }
 
     /** Teardown gate: drop any tracker decision still in flight, then post the hide. */
     internal fun stopTracking() {
-        trackerStopped = true
-        usageTrackerController.onSessionClosed()
+        trackedPackage = null
+        trackerGate.stopTracking()
     }
 
     /** A restarted service in this process must be able to show the pill again. */
     internal fun resumeTracking() {
-        trackerStopped = false
+        trackerGate.resumeTracking()
     }
 
     /**
